@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 23:44Z 2026-12-11
 Needs: P01
 Touches: src/ui/screens/**, src/meta/**, src/plugins/**, src/ui/icons.js
 Model: Sonnet 5.5 · medium — screens from a clear spec
