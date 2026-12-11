@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 23:24Z 2026-12-11
 Needs: P01
 Touches: src/game/**, src/input/**, src/ui/hud/**, tests/game*.test.js
 Model: Opus 5.5 · medium — game feel and touch controls can't be fully specified
