@@ -1,0 +1,94 @@
+// All gameplay + look tunables in one place. Units: metres, seconds, m/s.
+// Court axis: X = width (left/right), Z = length (near player +Z, far/opponent -Z), Y = up.
+
+export const COURT = {
+  halfLen: 6.7,          // 13.4 m
+  halfWidth: 3.05,       // 6.1 m (doubles)
+  singlesHalfWidth: 2.59,
+  shortService: 1.98,    // from net
+  longServiceDoubles: 0.76, // from baseline
+  netHeightPost: 1.55,
+  netHeightCenter: 1.524,
+};
+
+// Camera: framing matched to gameplay_master_mockup_3d.png (near baseline ~74% down,
+// court ~66% of width). Blueprint FOV 42–45° is HORIZONTAL; three.js fov is vertical,
+// so stage.js derives vfov from the aspect. Pitch steeper than mockup (32° vs ~20°) so the
+// far half stays readable on a phone.
+export const CAMERA = {
+  hFov: 44,
+  height: 9.35,
+  z: 14.35,
+  pitchDeg: 32,
+  // portrait column on wide screens
+  maxAspect: 9 / 16,
+  minAspect: 9 / 21,
+};
+
+export const CHAR = {
+  height: 1.15,
+  headR: 0.2,
+  reach: 0.62,           // hit sphere radius around racket sweet point
+  baseContactH: 1.05,    // racket centre height when standing, forehand
+};
+
+export const MOVE = {
+  walk: 1.7,             // warm-up speed
+  run: 4.3,
+  warmup: 0.15,          // s, only when starting from (near) standstill
+  movingThreshold: 1.0,  // m/s: above this, direction changes are instant
+  accel: 28,             // m/s² after warm-up
+  brakeTime: 0.08,       // "ghìm chân" stop
+  sprintDrain: 9,        // stamina/s at full deflection
+};
+
+export const JUMP = {
+  v0: 3.1,               // tap
+  holdAccel: 13,         // extra up-accel while held
+  holdMax: 0.22,         // s
+  gravity: 13,           // chibi jumps a bit snappier than real
+  staminaCost: 12,
+};
+
+export const STAMINA = { max: 100, regen: 16, lowFrac: 0.25, smashCost: 8 };
+
+export const SWING = {
+  active: 0.16,          // s the racket can connect after release
+  whiffPenalty: 0.3,     // s locked after hitting air
+  deadZone: 0.28,        // stick magnitude below this = Bỏ nhỏ / đỡ gọn
+  stickRadiusPx: 46,     // short, sensitive right stick
+};
+
+export const SHUTTLE = {
+  gravity: 9.8,
+  drag: 0.2,             // k in a = -k|v|v  → terminal ≈ 7 m/s like a real feather shuttle
+  visualScale: 2.4,      // real shuttle is ~3 px at this camera; scale for readability
+  dt: 1 / 240,           // fixed integrator step (deterministic, online-safe)
+};
+
+// Shot recipes: elevation (deg), target depth into opponent half (m from net, min..max by stick power)
+export const SHOTS = {
+  drop:  { elev: 32, depth: [0.6, 1.6], speedCap: 22, label: 'Bỏ nhỏ' },
+  clear: { elev: 50, depth: [4.0, 6.4], speedCap: 70, label: 'Phông cầu' },
+  drive: { elev: 4,  depth: [3.5, 5.6], speedCap: 34, label: 'Tạt ngang' },
+  smash: { elev: -12, depth: [2.8, 5.2], speed: [38, 52], label: 'Đập' },
+  serveShort: { elev: 26, depth: [2.1, 2.6], speedCap: 18 },
+  serveHigh:  { elev: 60, depth: [5.6, 6.3], speedCap: 70 },
+};
+
+export const RING = { maxR: 1.6, sweetR: 0.42, fullPowerAt: 0.45, weakAt: 1.2 };
+
+export const MATCH = { winPoints: 11, serveDelay: 0.9, pointPause: 1.3 };
+
+export const SLOWMO = { matchPoint: { scale: 0.25, dur: 1.1 } };
+
+export const BOT = {
+  levels: {
+    'Dễ':        { react: 0.38, speed: 0.72, error: 0.9, smashRate: 0.1 },
+    'Trung bình':{ react: 0.26, speed: 0.85, error: 0.55, smashRate: 0.25 },
+    'Khó':       { react: 0.16, speed: 0.95, error: 0.32, smashRate: 0.4 },
+    'Cao thủ':   { react: 0.09, speed: 1.05, error: 0.16, smashRate: 0.55 },
+  },
+};
+
+export const SKILL_WIND = { staminaCost: 30, cooldown: 8, afterApexGravityMul: 2.0 };

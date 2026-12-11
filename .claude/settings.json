@@ -1,0 +1,12 @@
+{
+  "outputStyle": "Concise",
+  "env": { "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1" },
+  "permissions": {
+    "deny": ["Read(/reference/**.png)", "Read(/docs/phases/archive/**)", "Read(/node_modules/**)", "Read(/dist/**)", "Read(/public/sfx/**)", "Read(/package-lock.json)"]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && { [ -d node_modules ] || npm ci --no-audit --no-fund --loglevel=error > /tmp/npm-ci.log 2>&1 || echo 'npm ci failed, see /tmp/npm-ci.log'; }" } ] }
+    ]
+  }
+}

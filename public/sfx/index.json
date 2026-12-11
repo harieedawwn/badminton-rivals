@@ -1,0 +1,188 @@
+{
+ "hit_hard": {
+  "variants": 3,
+  "dur": 0.184,
+  "peak": 0.0,
+  "mixDb": 0
+ },
+ "hit_med": {
+  "variants": 3,
+  "dur": 0.179,
+  "peak": 0.001,
+  "mixDb": -4
+ },
+ "hit_soft": {
+  "variants": 3,
+  "dur": 0.179,
+  "peak": 0.001,
+  "mixDb": -10
+ },
+ "serve": {
+  "variants": 2,
+  "dur": 0.175,
+  "peak": 0.001,
+  "mixDb": -12
+ },
+ "knocked": {
+  "variants": 1,
+  "dur": 0.728,
+  "peak": 0.0,
+  "mixDb": -1
+ },
+ "swing_heavy": {
+  "variants": 2,
+  "dur": 0.485,
+  "peak": 0.247,
+  "mixDb": -11
+ },
+ "swing_light": {
+  "variants": 2,
+  "dur": 0.404,
+  "peak": 0.166,
+  "mixDb": -19
+ },
+ "flyby": {
+  "variants": 2,
+  "dur": 0.358,
+  "peak": 0.105,
+  "mixDb": -15
+ },
+ "net": {
+  "variants": 2,
+  "dur": 0.22,
+  "peak": 0.005,
+  "mixDb": -11
+ },
+ "floor": {
+  "variants": 2,
+  "dur": 0.181,
+  "peak": 0.001,
+  "mixDb": -13
+ },
+ "sq_brake": {
+  "variants": 3,
+  "dur": 0.472,
+  "peak": 0.112,
+  "mixDb": -24
+ },
+ "sq_turn": {
+  "variants": 3,
+  "dur": 0.353,
+  "peak": 0.017,
+  "mixDb": -26
+ },
+ "steps": {
+  "variants": 2,
+  "dur": 1.032,
+  "peak": 0.832,
+  "mixDb": -27
+ },
+ "jump": {
+  "variants": 2,
+  "dur": 0.315,
+  "peak": 0.043,
+  "mixDb": -30
+ },
+ "land": {
+  "variants": 2,
+  "dur": 0.208,
+  "peak": 0.001,
+  "mixDb": -24
+ },
+ "sk_wind": {
+  "variants": 1,
+  "dur": 0.889,
+  "peak": 0.373,
+  "mixDb": -12
+ },
+ "sk_windshot": {
+  "variants": 1,
+  "dur": 0.442,
+  "peak": 0.08,
+  "mixDb": -2
+ },
+ "sk_robot": {
+  "variants": 1,
+  "dur": 0.738,
+  "peak": 0.001,
+  "mixDb": -14
+ },
+ "sk_flash": {
+  "variants": 1,
+  "dur": 0.334,
+  "peak": 0.089,
+  "mixDb": -10
+ },
+ "sk_giant": {
+  "variants": 1,
+  "dur": 0.733,
+  "peak": 0.423,
+  "mixDb": -13
+ },
+ "sk_stamina": {
+  "variants": 1,
+  "dur": 0.849,
+  "peak": 0.517,
+  "mixDb": -15
+ },
+ "sk_fire": {
+  "variants": 1,
+  "dur": 0.75,
+  "peak": 0.082,
+  "mixDb": -10
+ },
+ "sk_fireshot": {
+  "variants": 1,
+  "dur": 0.46,
+  "peak": 0.0,
+  "mixDb": 0
+ },
+ "sk_illusion": {
+  "variants": 1,
+  "dur": 0.472,
+  "peak": 0.2,
+  "mixDb": -12
+ },
+ "sk_slow": {
+  "variants": 1,
+  "dur": 1.045,
+  "peak": 0.304,
+  "mixDb": -8
+ },
+ "sk_freeze": {
+  "variants": 1,
+  "dur": 0.999,
+  "peak": 0.401,
+  "mixDb": -9
+ },
+ "sk_shatter": {
+  "variants": 1,
+  "dur": 0.679,
+  "peak": 0.047,
+  "mixDb": -10
+ },
+ "sk_void": {
+  "variants": 1,
+  "dur": 1.55,
+  "peak": 0.442,
+  "mixDb": -6
+ },
+ "crowd": {
+  "variants": 1,
+  "dur": 1.953,
+  "peak": 0.334,
+  "mixDb": -20
+ },
+ "crowd_big": {
+  "variants": 1,
+  "dur": 3.148,
+  "peak": 1.458,
+  "mixDb": -14
+ },
+ "ui_tap": {
+  "variants": 1,
+  "dur": 0.156,
+  "peak": 0.001,
+  "mixDb": -20
+ }
+}
