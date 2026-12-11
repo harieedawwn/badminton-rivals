@@ -1,0 +1,153 @@
+// Rally state machine: serve → flight → point → serve … → over. Pure (no three.js, no DOM), fixed step.
+// Events are pushed to `ev` as {type, ...}: hit, whiff, callout {key}, point {side}, land, serve, over, sfx {name}.
+import { MATCH, RALLY, CHAR, RING, STAMINA, CONTROL } from '../config.js';
+import { sample, isIn } from '../physics/shuttle.js';
+import { createPlayer, placePlayer, stepPlayer, hitCenter, connect, spendStamina, NO_INPUT } from './player.js';
+import { classifySwing, powerFactor, solveShot, speedOf } from './shots.js';
+import { createScore, pointTo, serveCourtSign, serveIn, atGamePoint } from './rules.js';
+import { createRng } from './rng.js';
+
+export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer = 0, hooks = [{}, {}] } = {}) {
+  const st = {
+    phase: 'serve', score: createScore(winPoints, firstServer),
+    players: [createPlayer(0), createPlayer(1)],
+    shot: null, traj: null, t: 0, lastHitter: -1, isServe: false,
+    phaseT: 0, shuttle: [0, 0, 0], shuttleVisible: true,
+    ring: { x: 0, z: 0, r: RING.maxR, visible: false, t0: 1 },
+    rallyCount: 0, hits: 0,
+  };
+  const rng = createRng(seed);
+  const hc = [0, 0, 0], sp = [0, 0, 0];
+  let ev = [];
+  const emit = (type, data) => ev.push(data ? { type, ...data } : { type });
+
+  function resetForServe() {
+    const s = st.score, sgn = serveCourtSign(s);
+    const srv = st.players[s.server], rcv = st.players[1 - s.server];
+    const zs = srv.side === 0 ? 1 : -1;
+    placePlayer(srv, sgn * RALLY.serveX, zs * RALLY.serveZ);
+    placePlayer(rcv, -sgn * RALLY.serveX, -zs * RALLY.recvZ);
+    st.phase = 'serve'; st.phaseT = 0; st.shot = null; st.traj = null; st.t = 0;
+    st.lastHitter = -1; st.ring.visible = false; st.shuttleVisible = true;
+    heldShuttle();
+  }
+  function heldShuttle() {
+    const srv = st.players[st.score.server];
+    const zs = srv.side === 0 ? -1 : 1;
+    st.shuttle[0] = srv.x + 0.22 * (srv.side === 0 ? 1 : -1); st.shuttle[1] = 0.95; st.shuttle[2] = srv.z + zs * 0.3;
+  }
+
+  function launch(res, p, kind, contactH) {
+    st.shot = res.shot; st.traj = res.traj; st.t = 0; st.lastHitter = p.side; st.hits++;
+    const recvSide = 1 - p.side, land = res.traj.land;
+    const onRecv = recvSide === 0 ? land[1] > 0 : land[1] < 0;
+    st.ring.visible = !res.shot.flags.hidePreview && onRecv && !res.traj.hitNet;
+    st.ring.x = land[0]; st.ring.z = land[1]; st.ring.t0 = Math.max(0.2, res.traj.tLand);
+    p.lastSwingKind = kind;
+    const jumping = !p.grounded && p.y > 0.15;
+    const key = kind === 'smash' ? (jumping ? 'jumpSmash' : 'smash') : kind.startsWith('serve') ? null : kind;
+    emit('hit', { side: p.side, kind, speed: speedOf(res.shot), q: res.intent.q, x: res.shot.p0[0] });
+    if (contactH < CONTROL.saveBelow && !kind.startsWith('serve')) emit('callout', { key: 'save', side: p.side });
+    else if (key) emit('callout', { key, side: p.side });
+    if (kind === 'smash') spendStamina(p, STAMINA.smashCost);
+  }
+
+  function award(side, why) {
+    st.phase = 'point'; st.phaseT = 0; st.ring.visible = false;
+    if (why) emit('callout', { key: why });
+    const before = st.score.server;
+    const out = pointTo(st.score, side);
+    emit('point', { side, why, score: [...st.score.score] });
+    for (const e of out) {
+      if (e === 'gameOver') emit('over', { winner: side });
+      else emit('callout', { key: e, delay: MATCH.pointPause * 0.6 });
+    }
+    if (st.score.over) st.phase = 'over';
+    return before;
+  }
+
+  // Who wins the rally if the current shuttle lands untouched → [side, why].
+  function outcome() {
+    const tr = st.traj, land = tr.land, hitter = st.lastHitter, recv = 1 - hitter;
+    if (tr.hitNet) return [recv, 'net'];
+    const onHitterHalf = hitter === 0 ? land[1] > 0 : land[1] < 0;
+    if (onHitterHalf) return [recv, null];
+    if (st.isServe) return serveIn(land, hitter, serveCourtSign(st.score)) ? [hitter, null] : [recv, 'out'];
+    return isIn(land, hitter === 0 ? 1 : 0) ? [hitter, null] : [recv, 'out'];
+  }
+  function judge() {
+    const tr = st.traj;
+    emit('land', { x: tr.land[0], z: tr.land[1], net: tr.hitNet });
+    const [side, why] = outcome();
+    return award(side, why);
+  }
+
+  // inputs: [near, far] input objects (see player.js). dt in game seconds.
+  function step(dt, inputs) {
+    ev = [];
+    st.phaseT += dt;
+    const srvSide = st.score.server;
+    for (let i = 0; i < 2; i++) {
+      const p = st.players[i];
+      const inp = st.phase === 'over' ? NO_INPUT : (inputs[i] || NO_INPUT);
+      const serving = st.phase === 'serve' && i === srvSide;
+      const gated = serving && st.phaseT < MATCH.serveDelay ? { ...inp, swing: null } : inp;
+      const pe = [];
+      const started = stepPlayer(p, (st.phase === 'serve' && !serving) ? { ...gated, swing: null } : gated, dt, pe, serving || st.phase === 'point');
+      for (const name of pe) emit('sfx', { name, side: i });
+      if (started && serving) {
+        const s = p.swing, kind = classifySwing(s.x, s.y, 0.95, true);
+        const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
+        const res = solveShot({ kind, side: i, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, q: 1 }, rng, hooks[i], st);
+        connect(p); st.isServe = true; st.phase = 'flight'; st.rallyCount++;
+        emit('serve', { side: i });
+        launch(res, p, kind, contact[1]);
+      }
+    }
+    if (st.phase === 'serve') { heldShuttle(); return ev; }
+    if (st.phase === 'point') {
+      if (st.phaseT >= MATCH.pointPause) resetForServe();
+      return ev;
+    }
+    if (st.phase !== 'flight') return ev;
+    st.t += dt;
+    sample(st.traj, st.t, st.shuttle);
+    // hits: only the player who did not hit last, while their swing window is open
+    const p = st.players[1 - st.lastHitter];
+    if (p.swingT > 0 && !st.traj.hitNet && st.t < st.traj.tLand) {
+      hitCenter(p, hc);
+      const reach = CHAR.reach * (p.mods.reach || 1);
+      const d = Math.hypot(st.shuttle[0] - hc[0], st.shuttle[1] - hc[1], st.shuttle[2] - hc[2]);
+      const onSide = p.side === 0 ? st.shuttle[2] > -0.3 : st.shuttle[2] < 0.3;
+      if (d <= reach && onSide) {
+        const s = p.swing, contactH = st.shuttle[1];
+        const kind = classifySwing(s.x, s.y, contactH);
+        const q = powerFactor(Math.hypot(p.x - st.traj.land[0], p.z - st.traj.land[1]));
+        const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
+        const res = solveShot({ kind, side: p.side, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, q, aimErr: p.aimErr || 0 }, rng, hooks[p.side], st);
+        connect(p); st.isServe = false;
+        launch(res, p, kind, contactH);
+        return ev;
+      }
+    }
+    // ring shrinks from maxR to the sweet radius as time-to-land → 0
+    if (st.ring.visible) {
+      const f = Math.max(0, Math.min(1, (st.traj.tLand - st.t) / st.ring.t0));
+      st.ring.r = RING.sweetR + (RING.maxR - RING.sweetR) * f;
+    }
+    if (st.t >= st.traj.tLand) judge();
+    return ev;
+  }
+
+  resetForServe();
+  return {
+    state: st, step, rng,
+    // true when the shuttle in flight will end the match if nobody touches it
+    endsMatch() { if (st.phase !== 'flight' || !st.traj) return false; const [side] = outcome(); return atGamePoint(st.score, side); },
+    restart(w = winPoints) { st.score = createScore(w, firstServer); st.rallyCount = 0; st.hits = 0; resetForServe(); },
+    predictedLanding() { return st.traj ? st.traj.land : null; },
+    hitCenter: (i, out) => hitCenter(st.players[i], out),
+    sampleAhead(dtAhead, out = sp) { return st.traj ? sample(st.traj, st.t + dtAhead, out) : null; },
+  };
+}
+

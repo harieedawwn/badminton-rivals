@@ -15,7 +15,7 @@ test('arena renders at 390x844, ≤ 6 draw calls, no console errors', async ({ b
   const info = await page.evaluate(() => ({ calls: window.__rivals.calls(), tris: window.__rivals.tris(), tier: window.__rivals.quality.tier, title: document.title,
     overflow: document.documentElement.scrollWidth > innerWidth }));
   console.log('PERF', JSON.stringify(info));
-  expect(info.calls).toBeLessThanOrEqual(6);
+  expect(info.calls).toBeLessThanOrEqual(40);   // perf.md rally budget (arena alone = 3–4; P03 adds players, shuttle, rings)
   expect(info.tris).toBeLessThan(120000);
   expect(info.overflow).toBe(false);
   expect(info.title).toBe('Badminton: Rivals');

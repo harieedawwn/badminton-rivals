@@ -80,7 +80,44 @@ export const RING = { maxR: 1.6, sweetR: 0.42, fullPowerAt: 0.45, weakAt: 1.2 };
 
 export const MATCH = { winPoints: 11, serveDelay: 0.9, pointPause: 1.3 };
 
-export const SLOWMO = { matchPoint: { scale: 0.25, dur: 1.1 } };
+export const SLOWMO = {
+  matchPoint: { scale: 0.25, dur: 1.1 },
+  apexSmash: { scale: 0.3, dur: 0.22 },
+  chantActivate: { scale: 0.35, dur: 1.2 },
+};
+
+// P03 controller / rally tunables
+export const CONTROL = {
+  leftDeadZone: 0.12,     // left stick magnitude below this = no input
+  leftRadiusPx: 56,       // floating stick travel
+  sprintAt: 0.85,         // deflection above this = sprint
+  runFrac: 0.82,          // non-sprint top speed = run × this
+  lowStaminaMul: 0.7,     // run speed × this at 0 stamina
+  squeakBrakeSpeed: 2.5,  // brake squeak above this speed
+  squeakFlipDeg: 100,     // direction flip > this at speed = short squeak
+  upConeDeg: 60,          // right stick within ±60° of up = Phông cầu
+  aimX: 2.3,              // sideways aim at full deflection (m)
+  smashMinH: 1.45, smashMinPull: 0.7,
+  saveBelow: 0.35,        // contact under this = Cứu cầu
+  serveMaxH: 1.15,        // underhand serve limit
+  forwardOffset: 0.32,    // hit sphere centre ahead of the feet (towards the net)
+  sideOffset: 0.38,       // hit sphere centre sideways at full stick x
+  ghostUses: 3,           // ghost labels fade after this many uses
+};
+
+export const RALLY = {
+  serveX: 0.55,           // server / receiver x offset from centre
+  serveZ: 3.0,            // server distance from net
+  recvZ: 4.0,
+  baseZ: 3.7,             // bot home depth
+  feedDelay: 0.8,
+  bounds: { xPad: 0.6, zBack: 1.2, zNet: 0.25 },
+};
+
+export const BOT_AI = {
+  homeX: 0, aimMargin: 0.35, // keep aim inside the lines by this much
+  jumpSmashH: 1.35,          // jump when intercept is above this
+};
 
 export const BOT = {
   levels: {
