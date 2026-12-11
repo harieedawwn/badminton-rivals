@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-11T23:18:11Z
 Needs: —
 Touches: package.json, vite.config.js, index.html, src/main.js, src/render/**, src/strings.js, .github/**, tests/**, e2e/**
 Model: Sonnet 5.5 · medium — clear spec, mostly setup + modelling from palette
