@@ -10,7 +10,8 @@ const params = new URLSearchParams(location.search);
 const quality = createQuality({ tier: params.get('tier') || undefined });
 const dpr = window.devicePixelRatio || 1;
 const stage = createStage(container, { antialias: TIERS[quality.tier].aa, pixelRatio: quality.pixelRatio(dpr) });
-createArena(stage.scene, stage.renderer);
+if (params.get('viewer')) import('./render/characters/viewer.js').then((m) => m.startViewer(stage, updaters, params));
+else createArena(stage.scene, stage.renderer);
 
 const STEP = 1 / 60;
 const updaters = [];            // fixed-step logic hooks (added by later phases)
