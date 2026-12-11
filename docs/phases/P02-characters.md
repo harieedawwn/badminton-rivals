@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 23:22Z 2026-12-11
 Needs: P01
 Touches: src/render/characters/**, src/render/props.js, src/render/matcap.js
 Model: Sonnet 5.5 · medium — precise part-by-part spec; taste checked by the manager afterwards
