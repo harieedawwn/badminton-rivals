@@ -53,7 +53,7 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
   }
 
   function award(side, why) {
-    st.phase = 'point'; st.phaseT = 0; st.ring.visible = false;
+    st.phase = 'point'; st.phaseT = 0; st.ring.visible = false; st.lastPointSide = side;
     if (why) emit('callout', { key: why });
     const before = st.score.server;
     const out = pointTo(st.score, side);

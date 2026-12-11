@@ -40,7 +40,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
       onEvents(rally.step(dt, [human, bot.think(rally)]));
     }
     hud.score(rally.state.score.score, rally.state.score.server);
-    view.sync();
+    view.sync(realDt * fast);
   }
 
   const api = {

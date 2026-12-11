@@ -63,6 +63,7 @@ export function stepPlayer(p, inp, dt, ev, lockMove = false) {
   } else if (inp.swing && p.lockT <= 0) {
     p.swing = { x: inp.swing.x, y: inp.swing.y };
     p.swingT = SWING.active; p.swingAnim = 0.35; started = true;
+    p.swingVec = p.swing; p.lastSwingKind = null;     // view picks the swing pose from these
   }
   return started;
 }

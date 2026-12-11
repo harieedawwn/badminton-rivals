@@ -4,6 +4,7 @@ import { createQuality, TIERS } from './render/quality.js';
 import { S } from './strings.js';
 import { createGame } from './game/index.js';
 import { BOT } from './config.js';
+import { startViewer } from './render/characters/viewer.js';
 
 document.title = S.title;
 const container = document.getElementById('stage');
@@ -49,18 +50,20 @@ requestAnimationFrame(frame);
 
 // Đấu Bot quick match until the menus (P04/P05) exist. ?bot=Khó&points=21; ?fast=N is a test-only speed-up.
 const level = BOT.levels[params.get('bot')] ? params.get('bot') : S.bot.easy;
-const game = createGame({
+const viewer = params.has('viewer');                        // P02 character viewer (?viewer=1)
+if (viewer) startViewer(stage, updaters, params);
+const game = viewer ? null : createGame({
   stage, ui: document.getElementById('ui'), level,
   winPoints: params.get('points') === '21' ? 21 : 11,
   seed: Number(params.get('seed')) || undefined,
   fast: Math.max(1, Math.min(8, Number(params.get('fast')) || 1)),
 });
 let lastPhase = '';
-updaters.push((dt) => {
+if (game) updaters.push((dt) => {
   game.update(dt);
   const ph = game.rally.state.phase;
   if (ph !== lastPhase && ph === 'point') betweenRallies();
   lastPhase = ph;
 });
 
-window.__rivals = { game, input: game.input, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
+window.__rivals = { game, input: game?.input, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
