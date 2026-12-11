@@ -129,3 +129,12 @@ export const BOT = {
 };
 
 export const SKILL_WIND = { staminaCost: 30, cooldown: 8, afterApexGravityMul: 2.0 };
+
+// Progression (docs/spec/game.md). Costs/earnings live here.
+export const PROGRESS = {
+  earn: { win: 60, loss: 20, perPoint: 2, botMul: { 'Dễ': 0.5, 'Trung bình': 1, 'Khó': 1, 'Cao thủ': 1.5 } },
+  statMax: 10, statBase: 40, statGrowth: 1.35,
+  lookCost: [0, 150, 200, 250, 300, 400],
+  skillCost: { normal: 250, rare: 600, master: 1400, legendary: 3500 },
+  nameMin: 2, nameMax: 16,
+};

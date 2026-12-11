@@ -4,6 +4,9 @@ import { createQuality, TIERS } from './render/quality.js';
 import { S } from './strings.js';
 import { createGame } from './game/index.js';
 import { BOT } from './config.js';
+import './meta/plugins.js';
+import { createProgress } from './meta/progress.js';
+import { createScreens } from './ui/screens/index.js';
 import { startViewer } from './render/characters/viewer.js';
 
 document.title = S.title;
@@ -48,22 +51,30 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
 requestAnimationFrame(frame);
 
-// Đấu Bot quick match until the menus (P04/P05) exist. ?bot=Khó&points=21; ?fast=N is a test-only speed-up.
-const level = BOT.levels[params.get('bot')] ? params.get('bot') : S.bot.easy;
+// Menu (P05) → Đấu Bot. Test/quick URLs (?bot= ?points= ?seed= ?fast=) skip the menu and start a match directly.
+// ?fast=N is a test-only speed-up.
 const viewer = params.has('viewer');                        // P02 character viewer (?viewer=1)
 if (viewer) startViewer(stage, updaters, params);
-const game = viewer ? null : createGame({
-  stage, ui: document.getElementById('ui'), level,
-  winPoints: params.get('points') === '21' ? 21 : 11,
-  seed: Number(params.get('seed')) || undefined,
-  fast: Math.max(1, Math.min(8, Number(params.get('fast')) || 1)),
-});
-let lastPhase = '';
-if (game) updaters.push((dt) => {
+const progress = createProgress();
+let game = null, lastPhase = '';
+function startMatch({ level = S.bot.easy, points = 11, noSkill = false } = {}) {
+  screens.hide();
+  game = createGame({
+    stage, ui: document.getElementById('ui'), level: BOT.levels[level] ? level : S.bot.easy, winPoints: points === 21 ? 21 : 11, noSkill,
+    seed: Number(params.get('seed')) || undefined,
+    fast: Math.max(1, Math.min(8, Number(params.get('fast')) || 1)),
+  });
+  if (window.__rivals) { window.__rivals.game = game; window.__rivals.input = game.input; }
+}
+const screens = createScreens({ ui: document.getElementById('ui'), progress, actions: { bot: startMatch, practice: () => startMatch() } });
+const direct = ['bot', 'points', 'seed', 'fast'].some((k) => params.has(k));
+if (!viewer) { if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11 }); else screens.start(); }
+updaters.push((dt) => {
+  if (!game) return;
   game.update(dt);
   const ph = game.rally.state.phase;
   if (ph !== lastPhase && ph === 'point') betweenRallies();
   lastPhase = ph;
 });
 
-window.__rivals = { game, input: game?.input, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
+window.__rivals = { game, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };

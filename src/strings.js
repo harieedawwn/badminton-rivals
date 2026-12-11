@@ -26,3 +26,18 @@ export const S = {
   skillStarter: 'Tên lửa gió',
   enterName: 'Tên hiển thị',
 };
+
+export const T = {
+  start: 'Bắt đầu', nameHint: 'Nhập 2–16 ký tự', back: 'Quay lại', close: 'Đóng',
+  buy: 'Mua', owned: 'Đã mở', equipped: 'Đang dùng', equip: 'Dùng', max: 'Tối đa', level: 'Cấp',
+  tiers: { normal: 'Normal', rare: 'Rare', master: 'Master', legendary: 'Legendary' },
+  noSkillChoice: 'Không sử dụng skill',
+  skillNames: {
+    wind: 'Tên lửa gió', robot: 'Robot', flash: 'Flash', giant: 'Vợt khổng lồ', endless: 'Vô hạn thể lực',
+    fire: 'Cầu lửa', mirage: 'Ảo ảnh', chant: 'Đầu xạ Chú pháp', void: 'Void Badminton',
+  },
+  looks: ['Ngoại hình 1', 'Ngoại hình 2', 'Ngoại hình 3', 'Ngoại hình 4', 'Ngoại hình 5', 'Ngoại hình 6'],
+  settingsTitle: 'Cài đặt', volume: 'Âm lượng',
+  botSetup: { title: 'Đấu Bot', level: 'Độ khó', points: 'Điểm thắng', play: 'Vào trận' },
+  menuHint: 'Chào',
+};
