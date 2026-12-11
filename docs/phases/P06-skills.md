@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-11 23:52 UTC
 Needs: P04, P05
 Touches: src/skills/**, src/render/vfx/**, src/game/slowmo.js
 Model: Opus 5.5 · medium — 9 interacting mechanics + VFX feel
