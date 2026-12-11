@@ -1,0 +1,47 @@
+import { createStage } from './render/stage.js';
+import { createArena } from './render/arena.js';
+import { createQuality, TIERS } from './render/quality.js';
+import { S } from './strings.js';
+
+document.title = S.title;
+const container = document.getElementById('stage');
+const params = new URLSearchParams(location.search);
+
+const quality = createQuality({ tier: params.get('tier') || undefined });
+const dpr = window.devicePixelRatio || 1;
+const stage = createStage(container, { antialias: TIERS[quality.tier].aa, pixelRatio: quality.pixelRatio(dpr) });
+createArena(stage.scene, stage.renderer);
+
+const STEP = 1 / 60;
+const updaters = [];            // fixed-step logic hooks (added by later phases)
+let acc = 0, last = performance.now(), lastRender = 0, hidden = document.hidden;
+
+function applyQuality() {
+  stage.setPixelRatio(quality.pixelRatio(dpr));
+}
+const origFrame = quality.frame;
+quality.frame = (ms) => { const ch = origFrame(ms); if (ch) applyQuality(); return ch; };
+
+// Between rallies later phases call this; for now apply pending AA changes immediately.
+function betweenRallies() {
+  const aa = quality.applyPending();
+  if (aa !== null) { stage.recreate(aa); applyQuality(); }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (hidden) { last = now; return; }                       // paused: no render while tab hidden
+  const dtMs = now - last; last = now;
+  const cap = quality.settings().fps;
+  if (cap < 60 && now - lastRender < 1000 / cap - 2) return; // 30 fps cap
+  lastRender = now;
+  acc += Math.min(dtMs, 100) / 1000;
+  while (acc >= STEP) { for (const u of updaters) u(STEP); acc -= STEP; }
+  stage.renderer.info.reset();
+  stage.renderer.render(stage.scene, stage.camera);
+  quality.frame(dtMs);
+}
+document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
+requestAnimationFrame(frame);
+
+window.__rivals = { stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };

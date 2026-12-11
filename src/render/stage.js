@@ -2,13 +2,18 @@
 import * as THREE from 'three';
 import { CAMERA } from '../config.js';
 
-export function createStage(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  container.appendChild(renderer.domElement);
+export function createStage(container, opts = {}) {
+  let aa = opts.antialias ?? true, pr = opts.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
+  const make = () => {
+    const r = new THREE.WebGLRenderer({ antialias: aa, powerPreference: 'high-performance' });
+    r.setPixelRatio(pr);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMappingExposure = 1.05;
+    container.appendChild(r.domElement);
+    return r;
+  };
+  let renderer = make();
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dfe9f2');
@@ -40,5 +45,16 @@ export function createStage(container) {
   }
   resize();
   window.addEventListener('resize', resize);
-  return { renderer, scene, camera, resize };
+  const api = {
+    renderer, scene, camera, resize,
+    setPixelRatio(v) { pr = v; renderer.setPixelRatio(v); resize(); },
+    // Antialias can only change by re-creating the renderer: call between rallies.
+    recreate(antialias) {
+      if (antialias === aa) return;
+      aa = antialias;
+      renderer.dispose(); renderer.domElement.remove();
+      renderer = make(); api.renderer = renderer; resize();
+    },
+  };
+  return api;
 }
