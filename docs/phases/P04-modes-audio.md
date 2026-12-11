@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 23:43Z 2026-12-11
 Needs: P02, P03
 Touches: src/modes/**, src/audio/**, src/ui/practicePanel.js
 Model: Sonnet 5.5 · medium — clear spec
