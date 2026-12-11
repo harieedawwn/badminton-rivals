@@ -7,7 +7,7 @@ import { classifySwing, powerFactor, solveShot, speedOf } from './shots.js';
 import { createScore, pointTo, serveCourtSign, serveIn, atGamePoint } from './rules.js';
 import { createRng } from './rng.js';
 
-export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer = 0, hooks = [{}, {}] } = {}) {
+export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer = 0, hooks = [{}, {}], serveDelay = MATCH.serveDelay } = {}) {
   const st = {
     phase: 'serve', score: createScore(winPoints, firstServer),
     players: [createPlayer(0), createPlayer(1)],
@@ -91,7 +91,7 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
       const p = st.players[i];
       const inp = st.phase === 'over' ? NO_INPUT : (inputs[i] || NO_INPUT);
       const serving = st.phase === 'serve' && i === srvSide;
-      const gated = serving && st.phaseT < MATCH.serveDelay ? { ...inp, swing: null } : inp;
+      const gated = serving && st.phaseT < serveDelay ? { ...inp, swing: null } : inp;
       const pe = [];
       const started = stepPlayer(p, (st.phase === 'serve' && !serving) ? { ...gated, swing: null } : gated, dt, pe, serving || st.phase === 'point');
       for (const name of pe) emit('sfx', { name, side: i });

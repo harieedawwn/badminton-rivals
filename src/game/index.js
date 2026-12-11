@@ -7,19 +7,25 @@ import { createSlowmo } from './slowmo.js';
 import { createRng } from './rng.js';
 import { createTouchInput } from '../input/touch.js';
 import { createHud } from '../ui/hud/hud.js';
+import { createCues } from '../audio/cues.js';
 
-export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoints, seed = (Date.now() & 0xffff) || 1, noSkill = false, fast = 1 }) {
-  const rally = createRally({ winPoints, seed });
-  const bot = createBot(1, level, createRng(seed * 31 + 7));
+export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoints, seed = (Date.now() & 0xffff) || 1, noSkill = false, fast = 1, sfx = null, controller = null }) {
+  // controller (Tập luyện) overrides the far-side intent, rally options and post-step bookkeeping; absent = normal bot match
+  const rally = createRally({ winPoints, seed, ...(controller ? controller.rallyOpts : null) });
+  const bot = createBot(1, controller ? controller.level : level, createRng(seed * 31 + 7));
+  const cues = sfx ? createCues(sfx, { rally, crowd: !controller }) : null;
   const view = createView(stage.scene, rally);
   const slowmo = createSlowmo();
   const input = createTouchInput(ui, { showSkill: !noSkill });
-  const hud = createHud(ui, { onReplay: () => rally.restart(winPoints) });
+  const hud = createHud(ui, { onReplay: () => { if (sfx) sfx.play('ui_tap'); rally.restart(winPoints); } });
+  if (controller) hud.el.querySelector('.score').style.display = 'none';   // practice: no score
   const log = [];          // recent events (test hook / later audio)
   let mpRequested = false;
 
   function onEvents(ev) {
+    if (cues) cues.handle(ev);
     for (const e of ev) {
+      if (controller && !controller.keep(e)) continue;
       if (e.type === 'callout') hud.callout(e.key, e.delay);
       else if (e.type === 'over') hud.result(e.winner === 0, rally.state.score.score);
       else if (e.type === 'serve') mpRequested = false;
@@ -37,7 +43,11 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
       const dt = slowmo.step(realDt);
       if (api.beforeStep) api.beforeStep(api);   // test hook: scripted stick intents via input.inject
       const human = input.read();
-      onEvents(rally.step(dt, [human, bot.think(rally)]));
+      const far = controller ? controller.farInput(rally, bot) : bot.think(rally);
+      const ev = rally.step(dt, [human, far]);
+      onEvents(ev);
+      if (cues) cues.tick(dt, rally.state.players);
+      if (controller) controller.afterStep(ev, rally, rally.state.players);
     }
     hud.score(rally.state.score.score, rally.state.score.server);
     view.sync(realDt * fast);
@@ -45,7 +55,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
 
   const api = {
     beforeStep: null,
-    rally, bot, input, hud, slowmo, update, log,
+    rally, bot, input, hud, slowmo, update, log, cues, controller,
     state: () => {
       const s = rally.state, me = s.players[0];
       return {

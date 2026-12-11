@@ -23,6 +23,11 @@ export const S = {
   hud: { you: 'Bạn', bot: 'Bot', win: 'Thắng', lose: 'Thua' },
   bot: { easy: 'Dễ', medium: 'Trung bình', hard: 'Khó', expert: 'Cao thủ' },
   stats: { power: 'Lực tay', speed: 'Tốc độ', stamina: 'Thể lực', wrist: 'Cổ tay' },
+  practice: {
+    bot: 'Bot', still: 'Đứng yên', chase: 'Di chuyển đỡ cầu', lob: 'Bắn cầu bổng tập đập',
+    instantStamina: 'Hồi Thể lực tức thì', instantCooldown: 'Hồi chiêu tức thì', skill: 'Skill',
+    panel: 'Tập luyện',
+  },
   skillStarter: 'Tên lửa gió',
   enterName: 'Tên hiển thị',
 };

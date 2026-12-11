@@ -3,10 +3,14 @@ import { createArena } from './render/arena.js';
 import { createQuality, TIERS } from './render/quality.js';
 import { S } from './strings.js';
 import { createGame } from './game/index.js';
-import { BOT } from './config.js';
 import './meta/plugins.js';
 import { createProgress } from './meta/progress.js';
 import { createScreens } from './ui/screens/index.js';
+import { matchOptions, setMatchOptions } from './modes/matchOptions.js';
+import { createPracticeController } from './modes/practice.js';
+import { createPracticePanel } from './ui/practicePanel.js';
+import { createSfx, bindSfxLifecycle } from './audio/sfx.js';
+import { createRng } from './game/rng.js';
 import { startViewer } from './render/characters/viewer.js';
 
 document.title = S.title;
@@ -56,19 +60,34 @@ requestAnimationFrame(frame);
 const viewer = params.has('viewer');                        // P02 character viewer (?viewer=1)
 if (viewer) startViewer(stage, updaters, params);
 const progress = createProgress();
-let game = null, lastPhase = '';
-function startMatch({ level = S.bot.easy, points = 11, noSkill = false } = {}) {
+const sfx = createSfx({ base: `${import.meta.env.BASE_URL}sfx/` });
+bindSfxLifecycle(sfx);
+let game = null, lastPhase = '', controller = null, panel = null;
+// Đấu Bot: the setup sheet's values go through the shared matchOptions (defaults 11 / Trung bình / skills on).
+function startMatch(o = {}) {
+  setMatchOptions({ level: o.level, points: o.points, skills: o.noSkill === undefined ? undefined : !o.noSkill });
+  launch(null);
+}
+function startPractice() { launch(createPracticeController({ botMode: 'still', rng: createRng((Number(params.get('seed')) || Date.now() & 0xffff) + 5) })); }
+function launch(ctl) {
   screens.hide();
+  if (panel) panel.dispose();
+  controller = ctl;
   game = createGame({
-    stage, ui: document.getElementById('ui'), level: BOT.levels[level] ? level : S.bot.easy, winPoints: points === 21 ? 21 : 11, noSkill,
-    seed: Number(params.get('seed')) || undefined,
+    stage, ui: document.getElementById('ui'), level: matchOptions.level, winPoints: matchOptions.points, noSkill: !matchOptions.skills,
+    seed: Number(params.get('seed')) || undefined, sfx, controller: ctl,
     fast: Math.max(1, Math.min(8, Number(params.get('fast')) || 1)),
   });
-  if (window.__rivals) { window.__rivals.game = game; window.__rivals.input = game.input; }
+  panel = ctl ? createPracticePanel(document.getElementById('ui'), ctl, { onTap: () => sfx.play('ui_tap') }) : null;
+  if (window.__rivals) Object.assign(window.__rivals, { game, input: game.input, controller, panel });
 }
-const screens = createScreens({ ui: document.getElementById('ui'), progress, actions: { bot: startMatch, practice: () => startMatch() } });
-const direct = ['bot', 'points', 'seed', 'fast'].some((k) => params.has(k));
-if (!viewer) { if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11 }); else screens.start(); }
+const screens = createScreens({ ui: document.getElementById('ui'), progress, actions: { bot: startMatch, practice: startPractice } });
+const direct = ['bot', 'points', 'seed', 'fast', 'mode'].some((k) => params.has(k));
+if (!viewer) {
+  if (params.get('mode') === 'practice') startPractice();
+  else if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11 });
+  else screens.start();
+}
 updaters.push((dt) => {
   if (!game) return;
   game.update(dt);
@@ -77,4 +96,4 @@ updaters.push((dt) => {
   lastPhase = ph;
 });
 
-window.__rivals = { game, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
+window.__rivals = { game, sfx, controller, panel, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };

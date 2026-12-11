@@ -138,3 +138,19 @@ export const PROGRESS = {
   skillCost: { normal: 250, rare: 600, master: 1400, legendary: 3500 },
   nameMin: 2, nameMax: 16,
 };
+
+// P04 practice + audio
+export const PRACTICE = {
+  restartAfter: 0.25,     // s the landed shuttle rests before the next feed is set up
+  botModes: ['still', 'chase', 'lob'],   // Đứng yên / Di chuyển đỡ cầu / Bắn cầu bổng tập đập
+  chaseLevel: 'Dễ',
+};
+
+export const AUDIO = {
+  stepEvery: 0.165,       // s between footsteps at full run
+  squeakEvery: 0.35,      // s minimum between squeaks
+  rateVar: 0.03,          // playbackRate ± this
+  levelVarDb: 1.5,        // random level spread (applied as 0 … −2×this so gain never exceeds the baked level)
+  farGain: 0.45, farLowpass: 4000, nearLowpass: 16000, panWidth: 3, farZ: 6.7,
+  forceSoft: 0.3, forceMed: 0.75, forceSpeedMax: 52,
+};
