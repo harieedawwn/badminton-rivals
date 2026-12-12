@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 01:57Z 2026-12-12
 Needs: P07
 Touches: tests/**, e2e/**, and fixes anywhere
 Model: Sonnet 5.5 · high — verify pass against the specs
