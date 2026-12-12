@@ -46,7 +46,7 @@ export function solveShot(intent, rng, hooks = {}, ctx = {}) {
     const ss = COURT.shortService;
     depth = ss + (depth - ss) * (COURT.halfLen - ss) / (COURT_HALF_LEN - ss);
   } else {
-    tx = intent.aimX * CONTROL.aimX * mirror;
+    tx = -intent.aimX * CONTROL.aimX * mirror;   // mirrored diagonal aim: drag right → shuttle goes LEFT (upgrade2 §4)
     const p = kind === 'drop' ? intent.power / SWING.deadZone : intent.power;
     depth = lerp(r.depth[0], r.depth[1], p);
     if (kind !== 'drop') depth *= q;

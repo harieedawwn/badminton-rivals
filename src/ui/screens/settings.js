@@ -1,6 +1,7 @@
 import { S, T } from '../../strings.js';
 import { getSettingsItems } from '../../meta/hooks.js';
 import { shell, h, esc } from './kit.js';
+import { openLayoutEditor } from '../hud/layoutEditor.js';
 
 export function settings({ progress, go }) {
   const { el, body } = shell(T.settingsTitle, { onBack: () => go('menu') });
@@ -16,6 +17,9 @@ export function settings({ progress, go }) {
     b.onclick = () => { set(!get()); paint(); }; paint(); row.appendChild(b); body.appendChild(row);
   };
   toggle(S.settings.batterySaver, () => progress.raw.settings.saver, (v) => progress.setSetting('saver', v));
+  const lay = h('div', 'card'); lay.appendChild(h('div', 'grow', `<div class="t">${esc(S.layout.entry)}</div>`));
+  const lb = h("button", "btn mini", esc(S.layout.entry)); lb.dataset.act = 'layout'; lay.appendChild(lb); body.appendChild(lay);
+  lb.onclick = () => { el.style.display = 'none'; openLayoutEditor(el.parentNode, { progress, onClose: () => { el.style.display = ''; } }); };
   for (const it of getSettingsItems()) toggle(it.label, it.get, it.set);
   return el;
 }

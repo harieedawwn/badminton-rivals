@@ -4,7 +4,7 @@ export const defaults = () => ({
   v: VERSION, name: '', xu: 0,
   stats: { power: 0, speed: 0, stamina: 0, wrist: 0 },
   looks: [0], skills: ['wind'], look: 0, skill: 'wind',
-  settings: { volume: 0.8, saver: false },
+  settings: { volume: 0.8, saver: false, layout: {} },
 });
 // migrations[n] upgrades a save of version n to n+1.
 export const migrations = {};
