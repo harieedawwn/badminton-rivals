@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-12T06:26Z
 Needs: P11
 Touches: src/ui/**, src/render/quality.js, src/net/**, src/main.js, index.html, public/icons/**, worker/**, src/strings.js
 Model: Sonnet 5.5 · medium — screens from a clear spec
