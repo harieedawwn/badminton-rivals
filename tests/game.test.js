@@ -98,7 +98,7 @@ describe('rules', () => {
     expect(serveIn([-1, -1.5], 0, 1)).toBe(false); // short of the short service line
   });
   it('slow-mo accepts only the 3 allowed kinds', () => {
-    const sm = createSlowmo();
+    const sm = createSlowmo({ strict: false });
     expect(sm.request('rally')).toBe(false);
     expect(sm.step(0.1)).toBe(0.1);
     expect(sm.request('matchPoint')).toBe(true);

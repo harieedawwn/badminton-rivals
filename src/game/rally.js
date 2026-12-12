@@ -1,6 +1,6 @@
 // Rally state machine: serve → flight → point → serve … → over. Pure (no three.js, no DOM), fixed step.
 // Events are pushed to `ev` as {type, ...}: hit, whiff, callout {key}, point {side}, land, serve, over, sfx {name}.
-import { MATCH, RALLY, CHAR, RING, STAMINA, CONTROL } from '../config.js';
+import { MATCH, RALLY, CHAR, RING, STAMINA, CONTROL, COURT, COURT_HALF_LEN } from '../config.js';
 import { sample, isIn } from '../physics/shuttle.js';
 import { createPlayer, placePlayer, stepPlayer, hitCenter, connect, spendStamina, NO_INPUT } from './player.js';
 import { classifySwing, powerFactor, solveShot, speedOf } from './shots.js';
@@ -24,9 +24,10 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
   function resetForServe() {
     const s = st.score, sgn = serveCourtSign(s);
     const srv = st.players[s.server], rcv = st.players[1 - s.server];
-    const zs = srv.side === 0 ? 1 : -1;
-    placePlayer(srv, sgn * RALLY.serveX, zs * RALLY.serveZ);
-    placePlayer(rcv, -sgn * RALLY.serveX, -zs * RALLY.recvZ);
+    const zs = srv.side === 0 ? 1 : -1, k = COURT.halfLen / COURT_HALF_LEN;   // k < 1 on the Void court
+    placePlayer(srv, sgn * RALLY.serveX, zs * RALLY.serveZ * k);
+    placePlayer(rcv, -sgn * RALLY.serveX, -zs * RALLY.recvZ * k);
+    srv.knocked = false; rcv.knocked = false;
     st.phase = 'serve'; st.phaseT = 0; st.shot = null; st.traj = null; st.t = 0;
     st.lastHitter = -1; st.ring.visible = false; st.shuttleVisible = true;
     heldShuttle();
@@ -43,10 +44,13 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     const onRecv = recvSide === 0 ? land[1] > 0 : land[1] < 0;
     st.ring.visible = !res.shot.flags.hidePreview && onRecv && !res.traj.hitNet;
     st.ring.x = land[0]; st.ring.z = land[1]; st.ring.t0 = Math.max(0.2, res.traj.tLand);
-    p.lastSwingKind = kind;
+    // the animator and callout follow the VISUAL animation (`Ảo ảnh` shows one shot, plays another)
+    const vis = res.shot.visualAnimation || kind;
+    p.lastSwingKind = vis;
     const jumping = !p.grounded && p.y > 0.15;
+    kind = vis;
     const key = kind === 'smash' ? (jumping ? 'jumpSmash' : 'smash') : kind.startsWith('serve') ? null : kind;
-    emit('hit', { side: p.side, kind, speed: speedOf(res.shot), q: res.intent.q, x: res.shot.p0[0] });
+    emit('hit', { side: p.side, kind, actual: res.shot.type, speed: speedOf(res.shot), q: res.intent.q, x: res.shot.p0[0], flags: res.shot.flags });
     if (contactH < CONTROL.saveBelow && !kind.startsWith('serve')) emit('callout', { key: 'save', side: p.side });
     else if (key) emit('callout', { key, side: p.side });
     if (kind === 'smash') spendStamina(p, STAMINA.smashCost);
@@ -82,6 +86,22 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     return award(side, why);
   }
 
+  const onSideOf = (p) => (p.side === 0 ? st.shuttle[2] > -0.3 : st.shuttle[2] < 0.3);
+  function doHit(p, s, forced) {
+    const contactH = st.shuttle[1];
+    const kind = forced ? 'drive' : classifySwing(s.x, s.y, contactH);
+    const q = forced ? 1 : powerFactor(Math.hypot(p.x - st.traj.land[0], p.z - st.traj.land[1]));
+    const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
+    const res = solveShot({ kind, side: p.side, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, swingY: s.y, q, aimErr: forced ? 0 : (p.aimErr || 0) }, rng, hooks[p.side], st);
+    connect(p); st.isServe = false;
+    launch(res, p, kind, contactH);
+  }
+  function knock(p) {
+    connect(p); p.knocked = true; st.ring.visible = false;
+    emit('knocked', { side: p.side });
+    award(st.lastHitter, null);
+  }
+
   // inputs: [near, far] input objects (see player.js). dt in game seconds.
   function step(dt, inputs) {
     ev = [];
@@ -98,7 +118,7 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
       if (started && serving) {
         const s = p.swing, kind = classifySwing(s.x, s.y, 0.95, true);
         const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
-        const res = solveShot({ kind, side: i, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, q: 1 }, rng, hooks[i], st);
+        const res = solveShot({ kind, side: i, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, swingY: s.y, q: 1 }, rng, hooks[i], st);
         connect(p); st.isServe = true; st.phase = 'flight'; st.rallyCount++;
         emit('serve', { side: i });
         launch(res, p, kind, contact[1]);
@@ -116,17 +136,12 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     const p = st.players[1 - st.lastHitter];
     if (p.swingT > 0 && !st.traj.hitNet && st.t < st.traj.tLand) {
       hitCenter(p, hc);
-      const reach = CHAR.reach * (p.mods.reach || 1);
+      const reach = CHAR.reach * (p.mods.reach || 1) * (p.skillMods.reach || 1);
       const d = Math.hypot(st.shuttle[0] - hc[0], st.shuttle[1] - hc[1], st.shuttle[2] - hc[2]);
-      const onSide = p.side === 0 ? st.shuttle[2] > -0.3 : st.shuttle[2] < 0.3;
-      if (d <= reach && onSide) {
-        const s = p.swing, contactH = st.shuttle[1];
-        const kind = classifySwing(s.x, s.y, contactH);
-        const q = powerFactor(Math.hypot(p.x - st.traj.land[0], p.z - st.traj.land[1]));
-        const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
-        const res = solveShot({ kind, side: p.side, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, q, aimErr: p.aimErr || 0 }, rng, hooks[p.side], st);
-        connect(p); st.isServe = false;
-        launch(res, p, kind, contactH);
+      if (d <= reach && onSideOf(p)) {
+        // `Cầu lửa`: any normal hit on it knocks the racket away → point to the hitter
+        if (st.shot.flags.unblockableByNormalHit) { knock(p); return ev; }
+        doHit(p, p.swing, false);
         return ev;
       }
     }
@@ -147,6 +162,12 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     restart(w = winPoints) { st.score = createScore(w, firstServer); st.rallyCount = 0; st.hits = 0; resetForServe(); },
     predictedLanding() { return st.traj ? st.traj.land : null; },
     hitCenter: (i, out) => hitCenter(st.players[i], out),
+    // `Flash`: an auto return from wherever the player was teleported to (no reach test, not a normal hit).
+    forceHit(side, swing) {
+      if (st.phase !== 'flight' || st.lastHitter === side || st.traj.hitNet || st.t >= st.traj.tLand) return false;
+      doHit(st.players[side], swing, true);
+      return true;
+    },
     sampleAhead(dtAhead, out = sp) { return st.traj ? sample(st.traj, st.t + dtAhead, out) : null; },
   };
 }

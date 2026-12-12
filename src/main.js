@@ -1,7 +1,7 @@
 import { createStage } from './render/stage.js';
 import { createArena } from './render/arena.js';
 import { createQuality, TIERS } from './render/quality.js';
-import { S } from './strings.js';
+import { S, T } from './strings.js';
 import { createGame } from './game/index.js';
 import './meta/plugins.js';
 import { createProgress } from './meta/progress.js';
@@ -21,7 +21,7 @@ const quality = createQuality({ tier: params.get('tier') || undefined });
 const dpr = window.devicePixelRatio || 1;
 const stage = createStage(container, { antialias: TIERS[quality.tier].aa, pixelRatio: quality.pixelRatio(dpr) });
 if (params.get('viewer')) import('./render/characters/viewer.js').then((m) => m.startViewer(stage, updaters, params));
-else createArena(stage.scene, stage.renderer);
+else stage.arena = createArena(stage.scene, stage.renderer);   // P06 Void hides it
 
 const STEP = 1 / 60;
 const updaters = [];            // fixed-step logic hooks (added by later phases)
@@ -73,19 +73,25 @@ function launch(ctl) {
   screens.hide();
   if (panel) panel.dispose();
   controller = ctl;
+  if (game && game.dispose) game.dispose();
+  const eff = progress.getEffective();
   game = createGame({
     stage, ui: document.getElementById('ui'), level: matchOptions.level, winPoints: matchOptions.points, noSkill: !matchOptions.skills,
+    skill: params.get('skill') || eff.skill, botSkill: params.has('botSkill') ? (params.get('botSkill') || null) : undefined,
+    particles: TIERS[quality.tier].particles,
     seed: Number(params.get('seed')) || undefined, sfx, controller: ctl,
     fast: Math.max(1, Math.min(8, Number(params.get('fast')) || 1)),
   });
-  panel = ctl ? createPracticePanel(document.getElementById('ui'), ctl, { onTap: () => sfx.play('ui_tap') }) : null;
+  if (ctl && params.get('skill')) ctl.opts.skill = params.get('skill');
+  const owned = eff.skills.map((id) => ({ id, name: T.skillNames[id] }));
+  panel = ctl ? createPracticePanel(document.getElementById('ui'), ctl, { skills: owned, onTap: () => sfx.play('ui_tap') }) : null;
   if (window.__rivals) Object.assign(window.__rivals, { game, input: game.input, controller, panel });
 }
 const screens = createScreens({ ui: document.getElementById('ui'), progress, actions: { bot: startMatch, practice: startPractice } });
 const direct = ['bot', 'points', 'seed', 'fast', 'mode'].some((k) => params.has(k));
 if (!viewer) {
   if (params.get('mode') === 'practice') startPractice();
-  else if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11 });
+  else if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11, noSkill: params.has('noskill') });
   else screens.start();
 }
 updaters.push((dt) => {

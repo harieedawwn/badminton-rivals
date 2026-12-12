@@ -1,15 +1,21 @@
 // The ONLY source of game time-scaling (docs/spec/skills.md "Slow-motion"). Three kinds, nothing else.
+// In dev builds (and tests) a request outside the list throws; in production it is ignored (returns false).
 import { SLOWMO } from '../config.js';
 
 export const SLOWMO_KINDS = Object.freeze(['apexSmash', 'chantActivate', 'matchPoint']);
+const DEV = !!(import.meta.env && import.meta.env.DEV);
 
-export function createSlowmo() {
+export function createSlowmo({ strict = DEV } = {}) {
   let kind = null, left = 0, scale = 1;
   return {
-    // Returns false (and changes nothing) for any kind outside the allowed list.
+    // durOverride is in REAL seconds. `chantActivate` is specified in game time, so it is converted here.
     request(k, durOverride) {
-      if (!SLOWMO_KINDS.includes(k)) return false;
-      kind = k; scale = SLOWMO[k].scale; left = durOverride ?? SLOWMO[k].dur;
+      if (!SLOWMO_KINDS.includes(k)) {
+        if (strict) throw new Error(`slowmo: '${k}' is not an allowed slow-motion kind`);
+        return false;
+      }
+      kind = k; scale = SLOWMO[k].scale;
+      left = durOverride ?? (k === 'chantActivate' ? SLOWMO[k].dur / scale : SLOWMO[k].dur);
       return true;
     },
     release(k) { if (!k || k === kind) { kind = null; left = 0; scale = 1; } },

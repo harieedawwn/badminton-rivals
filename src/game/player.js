@@ -9,7 +9,7 @@ export function createPlayer(side) {
     jumpT: -1, grounded: true,
     mover: createMover(),
     swingT: 0, swing: null, lockT: 0, aimX: 0, lastSwingKind: null, swingAnim: 0,
-    frozen: false, mods: { reach: 1, runSpeed: 1 },
+    frozen: false, knocked: false, mods: { reach: 1, runSpeed: 1 }, skillMods: { reach: 1, runSpeed: 1 }, _m: { runSpeed: 1 },
   };
 }
 
@@ -34,7 +34,8 @@ export function hitCenter(p, out = [0, 0, 0]) {
 // Returns true if a swing just started this step (caller checks the hit sphere).
 export function stepPlayer(p, inp, dt, ev, lockMove = false) {
   if (p.frozen) inp = NO_INPUT;
-  stepMove(p.mover, lockMove ? 0 : inp.mx, lockMove ? 0 : inp.mz, dt, p.mods, ev);
+  p._m.runSpeed = (p.mods.runSpeed ?? 1) * (p.skillMods.runSpeed ?? 1);
+  stepMove(p.mover, lockMove ? 0 : inp.mx, lockMove ? 0 : inp.mz, dt, p._m, ev);
   p.x += p.mover.vx * dt; p.z += p.mover.vz * dt;
   const b = RALLY.bounds, lim = COURT.halfWidth + b.xPad;
   p.x = Math.max(-lim, Math.min(lim, p.x));

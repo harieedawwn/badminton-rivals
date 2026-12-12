@@ -130,6 +130,22 @@ export const BOT = {
 
 export const SKILL_WIND = { staminaCost: 30, cooldown: 8, afterApexGravityMul: 2.0 };
 
+// P06 skills (docs/spec/skills.md). cost.stamina is absolute, cost.staminaFrac is × STAMINA.max.
+export const COURT_HALF_LEN = 6.7;     // base half length; Void shrinks COURT.halfLen for a while
+export const SKILLS = {
+  wind:    { cost: { stamina: 30 }, cooldown: 8, afterApexGravityMul: 2.0, clearPower: 1, drivePower: 0.9 },
+  robot:   { cost: {}, cooldown: 30, duration: 9, level: 'Trung bình', smashRateMul: 0.4, tint: '#eef1f4' },
+  flash:   { cost: { stamina: 25 }, cooldown: 12, minH: 0.3, maxH: 2.2, speedMul: 1.15, recover: 0.3 },
+  giant:   { cost: { stamina: 30 }, cooldown: 18, duration: 7, racketScale: 2.4, reach: 1.9 },
+  endless: { cost: {}, cooldown: 22, duration: 7.5, runSpeed: 1.15, power: 1.12 },
+  fire:    { cost: { staminaFrac: 0.68 }, cooldown: 20, tell: 0.5, speedMul: 1.6 },
+  mirage:  { cost: { stamina: 40 }, cooldown: 18, duration: 6, apexSlow: 0.25, dropDepth: 0.75, clearDepth: 6.2, clearElev: 14, clearCap: 40 },
+  chant:   { cost: { stamina: 60 }, cooldown: 25, read: 0.15, window: 0.5, minDefl: 0.6, coneDeg: 35, freeze: 1.75, flatZ: 0.02,
+             botPass: { 'Dễ': 0.35, 'Trung bình': 0.55, 'Khó': 0.75, 'Cao thủ': 0.9 } },
+  void:    { meterMax: 100, perSmash: 4, smashSpeed: 30, perPoint: 8, duration: 9, halfLen: 3.05, morph: 0.6, gravityMul: 1.6, scale: 1.45, reach: 1.45, runSpeed: 1.2 },
+  bot: { thinkEvery: 1, useChance: 0.35 },
+};
+
 // Progression (docs/spec/game.md). Costs/earnings live here.
 export const PROGRESS = {
   earn: { win: 60, loss: 20, perPoint: 2, botMul: { 'Dễ': 0.5, 'Trung bình': 1, 'Khó': 1, 'Cao thủ': 1.5 } },

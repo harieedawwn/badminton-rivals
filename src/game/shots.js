@@ -1,6 +1,6 @@
 // Swing → ShotIntent → Shot (docs/spec/game.md Hitting, docs/spec/skills.md Architecture).
 // Pure: no three.js. Skills plug in through hooks.modifyIntent / hooks.modifyShot only.
-import { SHOTS, SWING, CONTROL, RING, COURT } from '../config.js';
+import { SHOTS, SWING, CONTROL, RING, COURT, COURT_HALF_LEN } from '../config.js';
 import { solveBySpeed, solveByElevation, trajectory } from '../physics/shuttle.js';
 
 // Release vector in the player's local frame: x = right, y = towards the net. mag 0..1.
@@ -42,15 +42,20 @@ export function solveShot(intent, rng, hooks = {}, ctx = {}) {
     const off = Math.max(0.35, Math.min(2.2, 1.25 + intent.aimX * 0.9 * -sgn * mirror));
     tx = -sgn * off;
     depth = lerp(r.depth[0], r.depth[1], intent.power);
+    // Void square court: keep serves inside the (shorter) service box
+    const ss = COURT.shortService;
+    depth = ss + (depth - ss) * (COURT.halfLen - ss) / (COURT_HALF_LEN - ss);
   } else {
     tx = intent.aimX * CONTROL.aimX * mirror;
     const p = kind === 'drop' ? intent.power / SWING.deadZone : intent.power;
     depth = lerp(r.depth[0], r.depth[1], p);
     if (kind !== 'drop') depth *= q;
+    depth *= COURT.halfLen / COURT_HALF_LEN;    // Void: 1 on the normal court
   }
   tx += errX;
   depth = Math.max(0.4, depth + errZ);
-  const opts = { type: kind.startsWith('serve') ? 'serve' : kind, by: side };
+  const opts = { type: kind.startsWith('serve') ? 'serve' : kind, by: side, visualAnimation: kind };
+  if (intent.gravity) opts.gravity = intent.gravity;
   let shot, traj;
   if (kind === 'smash') {
     const speed = lerp(r.speed[0], r.speed[1], intent.power) * (0.7 + 0.3 * q);

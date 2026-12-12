@@ -16,7 +16,14 @@ const CSS = `
   display:flex;align-items:center;justify-content:center;color:#1f2b4a;font-weight:700;font-size:15px;pointer-events:none;transition:transform .08s}
 .ctl .btn.down{transform:scale(.92);background:#fff}
 .ctl .jump{right:156px;top:58%}
-.ctl .skill{right:156px;top:20%;width:56px;height:56px;opacity:.45;font-size:12px}
+.ctl .skill{right:156px;top:20%;width:58px;height:58px;font-size:12px;opacity:.5;
+  background:conic-gradient(rgba(255,255,255,.35) calc(var(--cd,0)*1turn),rgba(255,255,255,.88) 0)}
+.ctl .skill.ready{opacity:1}.ctl .skill.on{background:#fff;box-shadow:0 0 0 3px #4a86c9,0 4px 14px rgba(20,40,60,.25)}
+.ctl .skill.meter{background:conic-gradient(#5b3fd1 calc(var(--m,0)*1turn),rgba(255,255,255,.55) 0)}
+.ctl .skill.meter.ready{background:#5b3fd1;color:#fff}
+.ctl .skill i{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:700;line-height:1;
+  padding:2px 6px;border-radius:8px;background:#1f2b4a;color:#fff;font-variant-numeric:tabular-nums}
+.ctl .skill i:empty{display:none}
 .ctl .ghost{position:absolute;color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.45);white-space:nowrap;pointer-events:none;transform:translateX(-50%);transition:opacity .4s}
 .ctl .ghost.gone{opacity:0}
 `;
@@ -27,7 +34,7 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
   el.innerHTML = `<div class="base lstick"><div class="knob"></div></div>
     <div class="base rstick"><div class="knob"></div></div>
     <div class="btn jump">${S.controls.jump}</div>
-    <div class="btn skill">${S.controls.skill}</div>
+    <div class="btn skill">${S.controls.skill}<i></i></div>
     <div class="ghost gl" style="left:25%;top:44%">${S.controls.move}</div>
     <div class="ghost gr" style="right:-38px;bottom:4px;transform:none;width:200px;text-align:center;white-space:normal">${S.controls.swing}</div>`;
   ui.appendChild(el);
@@ -45,7 +52,7 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
 
   const L = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
   const R = { id: -1, cx: 0, cy: 0, x: 0, y: 0 };
-  let jumpId = -1, jumpHeld = false, jumpEdge = false, swingQ = null;
+  let jumpId = -1, jumpHeld = false, jumpEdge = false, swingQ = null, skillEdge = false, skillKey = '';
   const keys = new Set();
   let inj = null;
 
@@ -54,6 +61,7 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
 
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (showSkill && inCircle(e, skillB, 8)) { skillEdge = true; skillB.classList.add('down'); setTimeout(() => skillB.classList.remove('down'), 120); return; }
     if (jumpId < 0 && inCircle(e, jumpB, 10)) { jumpId = e.pointerId; jumpHeld = true; jumpEdge = true; jumpB.classList.add('down'); }
     else if (R.id < 0 && inCircle(e, rst, 26)) {
       const r = rst.getBoundingClientRect();
@@ -97,6 +105,7 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
   const kd = (e) => {
     const k = e.key.toLowerCase();
     if (k === ' ' && !keys.has(' ')) jumpEdge = true;
+    if (k === 'e' && !keys.has('e')) skillEdge = true;
     if (!keys.has(k)) {
       const ax = (keys.has('d') || keys.has('arrowright') ? 0.8 : 0) - (keys.has('a') || keys.has('arrowleft') ? 0.8 : 0);
       if (k === 'i') swingQ = { x: ax, y: 1 };
@@ -108,7 +117,7 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
   const ku = (e) => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
 
-  const out = { mx: 0, mz: 0, aimX: 0, swing: null, jumpDown: false, jumpHeld: false };
+  const out = { mx: 0, mz: 0, aimX: 0, swing: null, jumpDown: false, jumpHeld: false, skill: false };
   return {
     el,
     // Called once per fixed step. Near player: screen right = +X, screen up = −Z.
@@ -117,15 +126,30 @@ export function createTouchInput(ui, { showSkill = true } = {}) {
       const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
       const ky = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
       if (kx || ky) { const n = Math.hypot(kx, ky); sx = kx / n * 0.8; sy = ky / n * 0.8; if (keys.has('shift')) { sx /= 0.8; sy /= 0.8; } }
-      if (inj) { sx = inj.mx ?? 0; sy = inj.my ?? 0; if (inj.swing) { swingQ = inj.swing; inj.swing = null; } if (inj.jump && !jumpHeld) jumpEdge = true; jumpHeld = !!inj.jump || jumpId >= 0; }
+      if (inj) { sx = inj.mx ?? 0; sy = inj.my ?? 0; if (inj.swing) { swingQ = inj.swing; inj.swing = null; } if (inj.skill) { skillEdge = true; inj.skill = false; } if (inj.jump && !jumpHeld) jumpEdge = true; jumpHeld = !!inj.jump || jumpId >= 0; }
       out.mx = sx; out.mz = -sy;
       out.aimX = R.id >= 0 ? R.x : (kx * 0.8);
       out.swing = swingQ; swingQ = null;
       out.jumpDown = jumpEdge; jumpEdge = false;
+      out.skill = skillEdge; skillEdge = false;
       out.jumpHeld = jumpHeld || keys.has(' ');
       return out;
     },
-    setSkillState(s) { skillB.style.opacity = s === 'ready' ? 1 : 0.45; },
+    setSkillState(s) { skillB.classList.toggle('ready', s === 'ready'); },
+    // u = skills.ui(0): {ready, active, cd 0..1 remaining, meter 0..1|null, cost}. DOM touched only on change.
+    setSkill(u) {
+      const key = u ? `${u.ready}${u.active}${Math.round(u.cd * 40)}${u.meter == null ? '' : Math.round(u.meter * 40)}${u.cost}` : '-';
+      if (key === skillKey) return;
+      skillKey = key;
+      if (!u) { skillB.style.display = 'none'; return; }
+      skillB.style.display = '';
+      skillB.classList.toggle('ready', u.ready);
+      skillB.classList.toggle('on', u.active);
+      skillB.classList.toggle('meter', u.meter != null);
+      skillB.style.setProperty('--cd', u.cd.toFixed(3));
+      skillB.style.setProperty('--m', (u.meter ?? 0).toFixed(3));
+      skillB.querySelector('i').textContent = u.cost ? String(u.cost) : '';
+    },
     inject(v) { inj = v ? { ...v } : null; },
     dispose() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); el.remove(); st.remove(); },
   };
