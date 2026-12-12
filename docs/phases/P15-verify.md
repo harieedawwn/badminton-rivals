@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-12T10:20Z
 Needs: P10, P12, P13, P14
 Touches: tests/**, e2e/**, fixes anywhere
 Model: Sonnet 5.5 · high — verify pass
