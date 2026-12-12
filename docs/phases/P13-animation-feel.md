@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 06:19Z
 Needs: P09, P11
 Touches: src/render/characters/animate.js, src/game/player.js, src/game/shots.js, src/config.js, src/ui/screens/settings.js, src/strings.js, tests/game*.test.js
 Model: Sonnet 5.5 · medium — every feel number is fixed in upgrade2.md §2, so it is execution
