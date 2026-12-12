@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-12 01:45 UTC
 Needs: P06
 Touches: src/net/**, src/ui/screens/online*.js, worker/**
 Model: Opus 5.5 · medium — netcode/time-sync judgement
