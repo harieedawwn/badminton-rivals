@@ -1,6 +1,6 @@
-// Racket, shuttle (+ground dot) and blob shadows. Vertex-coloured, matcap-shaded.
+// Racket, shuttle (+ground dot) and blob shadows. Vertex-coloured (one solid colour per part), Toon-shaded.
 import * as THREE from 'three';
-import { matcapMaterial } from './matcap.js';
+import { propMaterial } from './toon.js';
 import { SHUTTLE } from '../config.js';
 import { part, sphere, merge } from './characters/kit.js';
 
@@ -44,7 +44,7 @@ function shuttleGeometry() {
 }
 export function createShuttle() {
   const root = new THREE.Group(); root.name = 'shuttle';
-  const body = new THREE.Mesh(shuttleGeometry(), matcapMaterial()); body.scale.setScalar(SHUTTLE.visualScale); root.add(body);
+  const body = new THREE.Mesh(shuttleGeometry(), propMaterial()); body.scale.setScalar(SHUTTLE.visualScale); root.add(body);
   const dot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#16303a', transparent: true, opacity: 0.45, depthWrite: false }));
   dot.position.y = 0.006; dot.renderOrder = 1;
   const UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
