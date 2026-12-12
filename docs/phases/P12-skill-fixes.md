@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 06:15Z
 Needs: —
 Touches: src/skills/**, src/game/bot.js, src/game/index.js, src/render/vfx/skillTitle.js, tests/skills.test.js
 Model: Sonnet 5.5 · medium — small logic fixes + one text effect
