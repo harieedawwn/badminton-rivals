@@ -228,3 +228,27 @@ describe('every skill survives a bot-vs-bot rally run', () => {
     });
   }
 });
+
+describe('P12 fixes', () => {
+  it('bot random skill never Master or Legendary (500 seeds)', async () => {
+    const { pickBotSkill } = await import('../src/game/index.js');
+    const tiers = Object.fromEntries(SKILL_LIST.map((s) => [s.id, s.tier]));
+    for (let seed = 1; seed <= 500; seed++) expect(['normal', 'rare']).toContain(tiers[pickBotSkill(seed)]);
+  });
+
+  it('Void + giant: 200 random shots land inside the shrunken court', () => {
+    const ctx = setup(['giant', 'void']);
+    ctx.sk.fillMeter(1); ctx.sk.activate(1);
+    ctx.sk.fillMeter && 0; ctx.sk.activate(0, true);
+    const rng = createRng(11), kinds = ['smash', 'clear', 'drop', 'drive'];
+    const zMax = SKILLS.void.halfLen, bad = [];
+    for (let i = 0; i < 200; i++) {
+      const side = i % 2, kind = kinds[i % 4];
+      const contact = [(rng.next() - 0.5) * 4, (kind === 'smash' ? CONTROL.smashMinH : 1) + rng.next() * 1.2, (side === 0 ? 1 : -1) * (0.6 + rng.next() * 2)];
+      const { traj } = solveShot({ kind, side, contact, power: rng.next(), aimX: rng.next() * 2 - 1, q: 1 }, createRng(i + 1), ctx.sk.hooks[side], ctx.st);
+      const [lx, lz] = traj.land;
+      if (!traj.hitNet && (Math.abs(lz) > zMax || Math.abs(lx) > COURT.singlesHalfWidth)) bad.push([kind, side, contact.map((v) => +v.toFixed(2)), +lx.toFixed(2), +lz.toFixed(2), traj.hitNet]);
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+});

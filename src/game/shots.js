@@ -54,22 +54,28 @@ export function solveShot(intent, rng, hooks = {}, ctx = {}) {
   }
   tx += errX;
   depth = Math.max(0.4, depth + errZ);
+  // Void square court: every shot (any skill, any power error) targets inside the current bounds
+  const squeezed = COURT.halfLen < COURT_HALF_LEN;
+  const maxZ = COURT.halfLen - 0.3, maxX = COURT.singlesHalfWidth - 0.2;
+  if (squeezed) { depth = Math.min(depth, maxZ); tx = Math.max(-maxX, Math.min(maxX, tx)); }
+  const inside = (t) => !squeezed || (Math.abs(t.land[1]) <= maxZ + 0.25 && Math.abs(t.land[0]) <= maxX + 0.25);
   const opts = { type: kind.startsWith('serve') ? 'serve' : kind, by: side, visualAnimation: kind };
   if (intent.gravity) opts.gravity = intent.gravity;
   let shot, traj;
   if (kind === 'smash') {
-    const speed = lerp(r.speed[0], r.speed[1], intent.power) * (0.7 + 0.3 * q);
-    for (let d = depth; ; d += 0.5) {         // push the target deeper until the line clears the net
-      shot = solveByElevation(contact, [tx, dirZ * d], speed, opts);
+    let speed = lerp(r.speed[0], r.speed[1], intent.power) * (0.7 + 0.3 * q);
+    for (let d = depth, n = 0; ; d += 0.5, n++) {   // push the target deeper until the line clears the net
+      shot = solveByElevation(contact, [tx, dirZ * Math.min(d, squeezed ? maxZ : d)], speed, opts);
       traj = trajectory(shot);
+      if (squeezed && !traj.hitNet && !inside(traj) && n < 12) { speed *= 0.85; d -= 0.5; continue; }   // Void: too fast for the small court
       if (!traj.hitNet || d > COURT.halfLen) break;
     }
   } else {
     let elev = r.elev;
-    for (let i = 0; i < 7; i++, elev += 5) {  // forgiving lift over the net, like a real wrist flick
+    for (let i = 0; i < (squeezed ? 14 : 7); i++, elev += 5) {  // forgiving lift over the net, like a real wrist flick
       shot = solveBySpeed(contact, [tx, dirZ * depth], elev, r.speedCap, opts);
       traj = trajectory(shot);
-      if (!traj.hitNet) break;
+      if (!traj.hitNet && inside(traj)) break;
     }
   }
   if (hooks.modifyShot) { const s2 = hooks.modifyShot(shot, ctx); if (s2 && s2 !== shot) { shot = s2; traj = trajectory(shot); } }

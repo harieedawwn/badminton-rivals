@@ -60,6 +60,7 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     if (def.cost && def.cost.meter) s.meter = 0;
     s.cd = def.cooldown || 0; s.uses++; s.data = {};
     if (def.duration) s.activeT = def.duration;
+    fxQ.push({ type: 'title', id: def.id, tier: def.tier, side: i });
     def.onActivate && def.onActivate(ctxs[i]);
     applyMods(i);
     return true;

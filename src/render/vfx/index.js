@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { COURT, COURT_HALF_LEN, SKILLS } from '../../config.js';
 import { createParticles, createTrail, glowSprite } from './pools.js';
 import { chevronChain, glassPane, createShards } from './glass.js';
+import { createSkillTitle } from './skillTitle.js';
 import { createRng } from '../../game/rng.js';
 
 const VD = SKILLS.void;
@@ -25,7 +26,8 @@ function voidCourtTexture() {
   return t;
 }
 
-export function createVfx(stage, { chars, rally, skills, particles = 1 }) {
+export function createVfx(stage, { chars, rally, skills, particles = 1, ui = null }) {
+  const title = createSkillTitle(ui);
   const scene = stage.scene, cam = stage.camera, st = rally.state;
   const root = new THREE.Group(); root.name = 'vfx'; scene.add(root);
   const fire = createParticles(Math.round(96 * particles));
@@ -76,6 +78,7 @@ export function createVfx(stage, { chars, rally, skills, particles = 1 }) {
     if (skills) {
       for (const e of skills.fxQ) {
         if (e.type === 'flash') { blink(e.from[0], e.from[1]); blink(e.to[0], e.to[1]); }
+        else if (e.type === 'title') { if (title) title.show(e.id, e.tier); }
         else if (e.type === 'shatter') { const p = st.players[e.side]; shards.burst(p.x, p.z, rnd); }
       }
       skills.fxQ.length = 0;
@@ -158,6 +161,6 @@ export function createVfx(stage, { chars, rally, skills, particles = 1 }) {
 
   return {
     sync, knocked,
-    dispose() { setVoid(false); scene.remove(root); for (let i = 0; i < 2; i++) { chars[i].setTint(null); chars[i].setRacketScale(1); chars[i].root.scale.setScalar(1); chars[i].root.children[0].scale.z = 1; } },
+    dispose() { title.dispose(); setVoid(false); scene.remove(root); for (let i = 0; i < 2; i++) { chars[i].setTint(null); chars[i].setRacketScale(1); chars[i].root.scale.setScalar(1); chars[i].root.children[0].scale.z = 1; } },
   };
 }

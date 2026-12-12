@@ -12,7 +12,12 @@ import { createSkills } from '../skills/manager.js';
 import { SKILL_LIST } from '../skills/registry.js';
 import { createVfx } from '../render/vfx/index.js';
 
-// skill: the player's skill id (null = none). botSkill: undefined = random from the full pool (seeded), null = none.
+// Bot random skill: Normal + Rare only (never Master / Legendary).
+export function pickBotSkill(seed) {
+  const pool = SKILL_LIST.filter((s) => s.tier === 'normal' || s.tier === 'rare');
+  return pool[Math.floor(createRng(seed * 7 + 3).next() * pool.length)].id;
+}
+// skill: the player's skill id (null = none). botSkill: undefined = random Normal/Rare (seeded), null = none.
 export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoints, seed = (Date.now() & 0xffff) || 1, noSkill = false, fast = 1, sfx = null, controller = null,
   skill = 'wind', botSkill, particles = 1, net = null, names, firstServer = 0 }) {
   // net (src/net/session.js, online): far side = the other device. It supplies rallyOpts, the remote skill id, a wrapped
@@ -23,7 +28,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
   const hooks = [{}, {}];
   const rally = createRally({ winPoints, seed, hooks, firstServer, ...(controller ? controller.rallyOpts : null), ...(net ? net.rallyOpts : null) });
   if (net) botSkill = net.remoteSkill;
-  if (botSkill === undefined) botSkill = SKILL_LIST[Math.floor(createRng(seed * 7 + 3).next() * SKILL_LIST.length)].id;
+  if (botSkill === undefined) botSkill = pickBotSkill(seed);
   const skills = useSkills ? createSkills({ rally, slowmo: null, ids: [controller ? controller.opts.skill : skill, controller ? null : botSkill], bots: [false, !net], botLevel: level, seed,
     remote: [false, !!net], onReflex: net ? net.onReflex : null }) : null;
   const bot = createBot(1, controller ? controller.level : level, createRng(seed * 31 + 7));
@@ -31,7 +36,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
   const view = createView(stage.scene, rally);
   const slowmo = createSlowmo();
   if (skills) { skills.setSlowmo(slowmo); hooks[0] = skills.hooks[0]; hooks[1] = skills.hooks[1]; }
-  const vfx = createVfx(stage, { chars: view.chars, rally, skills, particles });
+  const vfx = createVfx(stage, { chars: view.chars, rally, skills, particles, ui });
   const input = createTouchInput(ui, { showSkill: useSkills });
   const hud = createHud(ui, { names, onReplay: () => { if (sfx) sfx.play('ui_tap'); if (net) net.onLeave(); else rally.restart(winPoints); } });
   if (controller) hud.el.querySelector('.score').style.display = 'none';   // practice: no score
