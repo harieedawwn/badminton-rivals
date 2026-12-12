@@ -11,12 +11,17 @@ const CH = SKILLS.chant, VD = SKILLS.void;
 const BASE_MODS = { reach: 1, runSpeed: 1, scale: 1, racketScale: 1 };
 
 // ids: [near, far] skill id or null. bots: [bool, bool] = side driven by the bot AI (skill use + chant reflex).
-export function createSkills({ rally, slowmo, ids = [null, null], bots = [false, true], botLevel = 'Trung bình', seed = 1, dev = false }) {
+// remote: [bool, bool] = side simulated on another device (online). Its skill fires only through activate(i, true) at the
+// shared scheduled time, it never requests slow-mo here, and its chant result arrives via reflexResult(). onReflex(i, pass)
+// reports a local player's chant result (online sends it as ReflexResult).
+const NO_SLOWMO = Object.freeze({ request: () => false, release() {}, active: null, scale: 1 });
+export function createSkills({ rally, slowmo, ids = [null, null], bots = [false, true], botLevel = 'Trung bình', seed = 1, dev = false,
+  remote = [false, false], onReflex = null }) {
   const st = rally.state, rng = createRng(seed * 13 + 5);
   const fxQ = [];                 // one-shot visual events for the VFX layer: flash, freeze, shatter
   let evQ = null;                 // game events of the current step (sfx)
   const slots = [0, 1].map((i) => newSlot(ids[i]));
-  const chant = { on: false, by: -1, ang: 0, dir: [0, -1], t: 0, pass: [false, false], botAt: [Infinity, Infinity] };
+  const chant = { on: false, by: -1, ang: 0, dir: [0, -1], t: 0, pass: [false, false], botAt: [Infinity, Infinity], nextAng: null, remote: [null, null], waitT: [0, 0] };
   const world = { voidOn: false, by: -1, t: 0, court: false, gravity: SHUTTLE.gravity };
 
   function newSlot(id) {
@@ -46,9 +51,9 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     return def.canActivate ? !!def.canActivate(ctxs[i]) : true;
   }
   // Returns true if the skill fired (invalid timing costs nothing).
-  function activate(i) {
+  function activate(i, force = false) {
     const s = slots[i], def = s.def;
-    if (!canUse(i)) return false;
+    if (!def || !(force ? st.phase !== 'over' : canUse(i))) return false;
     if (def.toggle && s.activeT > 0) { end(i); return true; }
     const p = st.players[i];
     p.mover.stamina = Math.max(0, p.mover.stamina - staminaCost(def));
@@ -75,7 +80,9 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
   function startChant(by) {
     slowmo.request('chantActivate');
     chant.on = true; chant.by = by; chant.t = 0; chant.pass[0] = chant.pass[1] = false;
-    chant.ang = Math.floor(rng.next() * 8) * Math.PI / 4;       // seeded: identical on both peers
+    chant.remote[0] = chant.remote[1] = null;
+    chant.ang = chant.nextAng ?? Math.floor(rng.next() * 8) * Math.PI / 4;   // online: the event carries the angle
+    chant.nextAng = null;
     chant.dir[0] = Math.sin(chant.ang); chant.dir[1] = -Math.cos(chant.ang);   // 0 = towards −Z (screen up)
     for (let i = 0; i < 2; i++) {
       const p = CH.botPass[botLevel] ?? 0.5;
@@ -87,6 +94,7 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     const t0 = CH.read, t1 = CH.read + CH.window, cos = Math.cos(CH.coneDeg * Math.PI / 180);
     for (let i = 0; i < 2; i++) {
       if (chant.pass[i]) continue;
+      if (remote[i]) continue;
       if (bots[i]) { if (chant.t >= chant.botAt[i]) chant.pass[i] = true; continue; }
       if (chant.t < t0) continue;
       const inp = rawInputs[i] || NO_INPUT, m = Math.hypot(inp.mx, inp.mz);
@@ -95,12 +103,20 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     if (chant.t < t1) return;
     chant.on = false;                                           // slow-mo runs its own course
     for (let i = 0; i < 2; i++) {
-      if (chant.pass[i]) continue;
-      const p = st.players[i];
-      p.frozen = true; slots[i].frozenT = CH.freeze;
-      fxQ.push({ type: 'freeze', side: i });
-      ctxs[i].sfx('sk_freeze');
+      if (remote[i]) {                                          // missing result = success (window end + 1 s)
+        if (chant.remote[i] === false) freeze(i);
+        else if (chant.remote[i] === null) chant.waitT[i] = 1;
+        continue;
+      }
+      if (!bots[i] && onReflex) onReflex(i, chant.pass[i]);
+      if (!chant.pass[i]) freeze(i);
     }
+  }
+  function freeze(i) {
+    const p = st.players[i];
+    p.frozen = true; slots[i].frozenT = CH.freeze;
+    fxQ.push({ type: 'freeze', side: i });
+    ctxs[i].sfx('sk_freeze');
   }
 
   // ---- `Void Badminton` ----
@@ -134,6 +150,8 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     for (let i = 0; i < 2; i++) {
       const s = slots[i], p = st.players[i];
       let inp = rawInputs[i] || NO_INPUT;
+      if (chant.waitT[i] > 0) chant.waitT[i] = Math.max(0, chant.waitT[i] - realDt);
+      if (remote[i]) { outInputs[i] = inp; continue; }
       if (inp.skill && s.def) activate(i);
       if (bots[i] && s.def) botThink(i, realDt);
       if (s.activeT > 0 && s.def.input && !bots[i] && !p.frozen) inp = s.def.input(ctxs[i]);
@@ -185,7 +203,13 @@ export function createSkills({ rally, slowmo, ids = [null, null], bots = [false,
     slots, hooks, chant, world, fxQ, filterInputs, tick, activate, canUse, end,
     setSkill(i, id) { if (slots[i].id === id) return; end(i); slots[i] = newSlot(id); applyMods(i); },
     setDev(v) { dev = !!v; if (dev) for (const s of slots) if (s.def && s.def.cost && s.def.cost.meter) s.meter = VD.meterMax; },
-    setSlowmo(s) { slowmo = s; for (const c of ctxs) c.slowmo = s; },
+    setSlowmo(s) { slowmo = s; for (const c of ctxs) c.slowmo = remote[c.side] ? NO_SLOWMO : s; },
+    setChantAngle(a) { chant.nextAng = a; },
+    // Online: the remote player's chant result. A fail that arrives within 1 s of the window end still freezes.
+    reflexResult(i, pass) {
+      if (chant.on) { chant.remote[i] = !!pass; return; }
+      if (!pass && chant.waitT[i] > 0) { chant.waitT[i] = 0; freeze(i); }
+    },
     fillMeter(i) { slots[i].meter = VD.meterMax; },
     // compact state for the skill button (HUD updates only when this changes)
     ui(i) {

@@ -11,6 +11,11 @@ export const S = {
   online: {
     normal: 'Đấu thường', noSkill: 'Không sử dụng skill',
     createRoom: 'Tạo phòng', joinRoom: 'Vào phòng', matchmaking: 'Ghép trận',
+    title: 'Đấu Online', code: 'Mã phòng', copy: 'Sao chép', copied: 'Đã chép', join: 'Vào',
+    waiting: 'Đang chờ đối thủ vào phòng…', connecting: 'Đang kết nối…', hostMode: 'Chủ phòng chọn',
+    notFound: 'Không tìm thấy phòng', full: 'Phòng đã đủ người', netError: 'Không kết nối được, thử lại nhé',
+    left: 'Đối thủ đã thoát', reconnecting: 'Đối thủ mất kết nối, đang chờ…',
+    version: 'Hai máy đang dùng bản khác nhau, hãy tải lại trang', earned: 'Nhận',
   },
   callout: {
     smash: 'Đập', jumpSmash: 'Nhảy đập', clear: 'Phông cầu', drop: 'Bỏ nhỏ', drive: 'Tạt ngang',

@@ -1,13 +1,15 @@
 // Rally state machine: serve → flight → point → serve … → over. Pure (no three.js, no DOM), fixed step.
 // Events are pushed to `ev` as {type, ...}: hit, whiff, callout {key}, point {side}, land, serve, over, sfx {name}.
 import { MATCH, RALLY, CHAR, RING, STAMINA, CONTROL, COURT, COURT_HALF_LEN } from '../config.js';
-import { sample, isIn } from '../physics/shuttle.js';
+import { sample, isIn, trajectory } from '../physics/shuttle.js';
 import { createPlayer, placePlayer, stepPlayer, hitCenter, connect, spendStamina, NO_INPUT } from './player.js';
 import { classifySwing, powerFactor, solveShot, speedOf } from './shots.js';
-import { createScore, pointTo, serveCourtSign, serveIn, atGamePoint } from './rules.js';
+import { createScore, pointTo, serveCourtSign, serveIn, atGamePoint, isWon as isWonSide } from './rules.js';
 import { createRng } from './rng.js';
 
-export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer = 0, hooks = [{}, {}], serveDelay = MATCH.serveDelay } = {}) {
+// Online (src/net): `remote` = the side another device simulates. Its hits arrive via applyShot, its outcomes via
+// applyPoint; `canJudge(st)` may hold the landing of shots flying toward the remote side (defender-authoritative).
+export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer = 0, hooks = [{}, {}], serveDelay = MATCH.serveDelay, remote = -1, canJudge = null } = {}) {
   const st = {
     phase: 'serve', score: createScore(winPoints, firstServer),
     players: [createPlayer(0), createPlayer(1)],
@@ -134,7 +136,7 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     sample(st.traj, st.t, st.shuttle);
     // hits: only the player who did not hit last, while their swing window is open
     const p = st.players[1 - st.lastHitter];
-    if (p.swingT > 0 && !st.traj.hitNet && st.t < st.traj.tLand) {
+    if (p.side !== remote && p.swingT > 0 && !st.traj.hitNet && st.t < st.traj.tLand) {
       hitCenter(p, hc);
       const reach = CHAR.reach * (p.mods.reach || 1) * (p.skillMods.reach || 1);
       const d = Math.hypot(st.shuttle[0] - hc[0], st.shuttle[1] - hc[1], st.shuttle[2] - hc[2]);
@@ -150,7 +152,10 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
       const f = Math.max(0, Math.min(1, (st.traj.tLand - st.t) / st.ring.t0));
       st.ring.r = RING.sweetR + (RING.maxR - RING.sweetR) * f;
     }
-    if (st.t >= st.traj.tLand) judge();
+    if (st.t >= st.traj.tLand) {
+      if (!canJudge || canJudge(st)) judge();
+      else { st.t = st.traj.tLand; sample(st.traj, st.t, st.shuttle); }   // wait for the defender's decision
+    }
     return ev;
   }
 
@@ -164,9 +169,41 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     hitCenter: (i, out) => hitCenter(st.players[i], out),
     // `Flash`: an auto return from wherever the player was teleported to (no reach test, not a normal hit).
     forceHit(side, swing) {
+      if (side === remote) return false;
       if (st.phase !== 'flight' || st.lastHitter === side || st.traj.hitNet || st.t >= st.traj.tLand) return false;
       doHit(st.players[side], swing, true);
       return true;
+    },
+    // Online: a shot the remote side made (already in this device's frame). elapsed = game s since it left the racket.
+    applyShot(shot, side, elapsed, isServe) {
+      if (st.phase === 'over') return [];
+      ev = [];
+      if (st.phase !== 'flight' && !isServe) return ev;            // stale (rally already closed here)
+      if (isServe) {
+        if (st.phase !== 'serve') resetForServe();
+        st.phase = 'flight'; st.rallyCount++; emit('serve', { side });
+      }
+      const p = st.players[side], traj = trajectory(shot);
+      connect(p); st.isServe = !!isServe;
+      launch({ shot, traj, intent: { q: 1 } }, p, shot.visualAnimation || shot.type || 'drive', shot.p0[1]);
+      st.t = Math.max(0, Math.min(elapsed, traj.tLand));
+      sample(traj, st.t, st.shuttle);
+      return ev;
+    },
+    // Online: the defender (remote) decided the rally. knocked = `Cầu lửa` knocked its racket away.
+    applyPoint(side, why, knocked) {
+      ev = [];
+      if (st.phase !== 'flight') return ev;
+      if (knocked) { const p = st.players[1 - side]; connect(p); p.knocked = true; st.ring.visible = false; emit('knocked', { side: p.side }); award(side, null); }
+      else { st.t = st.traj.tLand; sample(st.traj, st.t, st.shuttle); emit('land', { x: st.traj.land[0], z: st.traj.land[1], net: st.traj.hitNet }); award(side, why || null); }
+      return ev;
+    },
+    // Online: adopt the defender's score after a point (both devices then agree even after a late message).
+    setScore(score, server) {
+      ev = [];
+      const s = st.score; s.score[0] = score[0]; s.score[1] = score[1]; s.server = server;
+      if (!s.over && (isWonSide(s, 0) || isWonSide(s, 1))) { s.over = true; s.winner = isWonSide(s, 0) ? 0 : 1; st.phase = 'over'; emit('over', { winner: s.winner }); }
+      return ev;
     },
     sampleAhead(dtAhead, out = sp) { return st.traj ? sample(st.traj, st.t + dtAhead, out) : null; },
   };

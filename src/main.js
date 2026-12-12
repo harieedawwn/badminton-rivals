@@ -12,6 +12,9 @@ import { createPracticePanel } from './ui/practicePanel.js';
 import { createSfx, bindSfxLifecycle } from './audio/sfx.js';
 import { createRng } from './game/rng.js';
 import { startViewer } from './render/characters/viewer.js';
+import { createLobby } from './net/lobby.js';
+import { createBot } from './game/bot.js';
+import { MATCH } from './config.js';
 
 document.title = S.title;
 const container = document.getElementById('stage');
@@ -87,10 +90,62 @@ function launch(ctl) {
   panel = ctl ? createPracticePanel(document.getElementById('ui'), ctl, { skills: owned, onTap: () => sfx.play('ui_tap') }) : null;
   if (window.__rivals) Object.assign(window.__rivals, { game, input: game.input, controller, panel });
 }
-const screens = createScreens({ ui: document.getElementById('ui'), progress, actions: { bot: startMatch, practice: startPractice } });
+// Đấu Online (P07). ?net=bridge&role=host|guest&lag=ms&netbot=<level> is the two-context test path.
+const uiRoot = document.getElementById('ui');
+let banner = null;
+function say(text) {
+  if (!banner) { banner = document.createElement('div'); banner.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);max-width:88%;padding:10px 16px;border-radius:14px;background:rgba(255,255,255,.94);color:#1f2b4a;font:700 16px system-ui,sans-serif;text-align:center;box-shadow:0 4px 14px rgba(20,40,60,.18);pointer-events:none;z-index:5;overflow-wrap:anywhere'; }
+  banner.textContent = text || ''; if (text) uiRoot.appendChild(banner); else banner.remove();
+}
+const lobby = createLobby({
+  getMe: () => { const e = progress.getEffective(); return { name: progress.raw.name || S.hud.you, skill: e.skill }; },
+  lag: Number(params.get('lag')) || 0,
+  autoBot: params.get('netbot') ? createBot(0, params.get('netbot'), createRng(Number(params.get('seed')) || 9)) : null,
+  onStart(cfg, session) {
+    lobby.setStatus((k) => say(k === 'reconnecting' ? S.online.reconnecting : ''));
+    launchOnline(cfg, session);
+  },
+  onEnd(why, info) {
+    const playing = game && game.net;
+    if (playing && !info.over && info.score[0] > 0) progress.award({ won: false, pointsWon: info.score[0], level: S.bot.medium });
+    if (why === 'quit') { say(''); toMenu(); return; }
+    if (why === 'left' && info.over) return;                // result already on screen; `Về sảnh` leaves
+    say(why === 'left' ? S.online.left : why === 'version' ? S.online.version : why === 'full' ? S.online.full : S.online.netError);
+    if (playing) setTimeout(() => { say(''); toMenu(); }, 2500);
+  },
+});
+function toMenu() {
+  if (game && game.dispose) game.dispose();
+  game = null; if (window.__rivals) window.__rivals.game = null;
+  screens.go('menu');
+}
+function launchOnline(cfg, session) {
+  screens.hide();
+  if (panel) { panel.dispose(); panel = null; }
+  if (game && game.dispose) game.dispose();
+  controller = null;
+  game = createGame({
+    stage, ui: uiRoot, winPoints: cfg.points, noSkill: cfg.noSkill, skill: cfg.mySkill, seed: cfg.seed, sfx, net: cfg.net,
+    names: [S.hud.you, cfg.oppName || S.hud.bot], firstServer: cfg.firstServer, particles: TIERS[quality.tier].particles,
+  });
+  game.net = session;
+  let paid = false;
+  const rb = game.hud.el.querySelector('.result button'); if (rb) rb.textContent = S.match.lobby;
+  const upd = game.update;
+  game.update = (dt) => {
+    upd(dt);
+    const sc = game.rally.state.score;
+    if (sc.over && !paid) { paid = true; progress.award({ won: sc.winner === 0, pointsWon: sc.score[0], level: S.bot.medium }); }
+  };
+  if (window.__rivals) Object.assign(window.__rivals, { game, input: game.input, controller: null, panel: null, net: session });
+}
+const screens = createScreens({ ui: uiRoot, progress, actions: { bot: startMatch, practice: startPractice, online: () => screens.go('online'), lobby } });
 const direct = ['bot', 'points', 'seed', 'fast', 'mode'].some((k) => params.has(k));
 if (!viewer) {
-  if (params.get('mode') === 'practice') startPractice();
+  if (params.get('net') === 'bridge') {
+    const pts = Number(params.get('points')) || MATCH.winPoints;
+    lobby.bridge(params.get('role') === 'host', { noSkill: params.has('noskill'), points: pts });
+  } else if (params.get('mode') === 'practice') startPractice();
   else if (direct) startMatch({ level: params.get('bot') || S.bot.easy, points: params.get('points') === '21' ? 21 : 11, noSkill: params.has('noskill') });
   else screens.start();
 }
@@ -102,4 +157,4 @@ updaters.push((dt) => {
   lastPhase = ph;
 });
 
-window.__rivals = { game, sfx, controller, panel, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
+window.__rivals = { game, sfx, lobby, controller, panel, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };

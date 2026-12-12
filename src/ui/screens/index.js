@@ -7,8 +7,9 @@ import { skills } from './skills.js';
 import { locker } from './locker.js';
 import { botSetup } from './botSetup.js';
 import { settings } from './settings.js';
+import { online } from './online.js';
 
-const SCREENS = { nameEntry, menu, upgrade, skills, locker, botSetup, settings };
+const SCREENS = { nameEntry, menu, upgrade, skills, locker, botSetup, settings, online };
 
 export function createScreens({ ui, progress, actions = {} }) {
   injectCss();

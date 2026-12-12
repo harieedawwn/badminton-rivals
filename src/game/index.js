@@ -14,14 +14,18 @@ import { createVfx } from '../render/vfx/index.js';
 
 // skill: the player's skill id (null = none). botSkill: undefined = random from the full pool (seeded), null = none.
 export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoints, seed = (Date.now() & 0xffff) || 1, noSkill = false, fast = 1, sfx = null, controller = null,
-  skill = 'wind', botSkill, particles = 1 }) {
+  skill = 'wind', botSkill, particles = 1, net = null, names, firstServer = 0 }) {
+  // net (src/net/session.js, online): far side = the other device. It supplies rallyOpts, the remote skill id, a wrapped
+  // near input (skill press scheduled), beforeStep (apply incoming events + remote avatar) and afterStep (send).
   // controller (Tập luyện) overrides the far-side intent, rally options and post-step bookkeeping; absent = normal bot match
   // `Không sử dụng skill`: skills are never instantiated, no button / cooldown / meter
   const useSkills = !noSkill;
   const hooks = [{}, {}];
-  const rally = createRally({ winPoints, seed, hooks, ...(controller ? controller.rallyOpts : null) });
+  const rally = createRally({ winPoints, seed, hooks, firstServer, ...(controller ? controller.rallyOpts : null), ...(net ? net.rallyOpts : null) });
+  if (net) botSkill = net.remoteSkill;
   if (botSkill === undefined) botSkill = SKILL_LIST[Math.floor(createRng(seed * 7 + 3).next() * SKILL_LIST.length)].id;
-  const skills = useSkills ? createSkills({ rally, slowmo: null, ids: [controller ? controller.opts.skill : skill, controller ? null : botSkill], bots: [false, true], botLevel: level, seed }) : null;
+  const skills = useSkills ? createSkills({ rally, slowmo: null, ids: [controller ? controller.opts.skill : skill, controller ? null : botSkill], bots: [false, !net], botLevel: level, seed,
+    remote: [false, !!net], onReflex: net ? net.onReflex : null }) : null;
   const bot = createBot(1, controller ? controller.level : level, createRng(seed * 31 + 7));
   const cues = sfx ? createCues(sfx, { rally, crowd: !controller }) : null;
   const view = createView(stage.scene, rally);
@@ -29,7 +33,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
   if (skills) { skills.setSlowmo(slowmo); hooks[0] = skills.hooks[0]; hooks[1] = skills.hooks[1]; }
   const vfx = createVfx(stage, { chars: view.chars, rally, skills, particles });
   const input = createTouchInput(ui, { showSkill: useSkills });
-  const hud = createHud(ui, { onReplay: () => { if (sfx) sfx.play('ui_tap'); rally.restart(winPoints); } });
+  const hud = createHud(ui, { names, onReplay: () => { if (sfx) sfx.play('ui_tap'); if (net) net.onLeave(); else rally.restart(winPoints); } });
   if (controller) hud.el.querySelector('.score').style.display = 'none';   // practice: no score
   const log = [];          // recent events (test hook / later audio)
   let mpRequested = false;
@@ -55,17 +59,20 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
       }
       const dt = slowmo.step(realDt);
       if (api.beforeStep) api.beforeStep(api);   // test hook: scripted stick intents via input.inject
-      const human = input.read();
-      const far = controller ? controller.farInput(rally, bot) : bot.think(rally);
-      let ev;
+      let ev, human = input.read(), far;
+      if (net) {
+        ev = net.beforeStep(api);
+        human = net.nearInput(human, api); far = null;
+      } else far = controller ? controller.farInput(rally, bot) : bot.think(rally);
       if (skills) {
         if (controller) { skills.setSkill(0, controller.opts.skill); skills.setDev(controller.opts.instantCooldown); }
-        const pre = [];
+        const pre = ev || [];
         const inputs = skills.filterInputs([human, far], realDt, pre);
         ev = rally.step(dt, inputs);
         for (const e of pre) ev.push(e);
         skills.tick(dt, realDt, ev);
-      } else ev = rally.step(dt, [human, far]);
+      } else { const pre = ev; ev = rally.step(dt, [human, far]); if (pre) for (const e of pre) ev.push(e); }
+      if (net) net.afterStep(ev, api, dt);
       onEvents(ev);
       if (cues) cues.tick(dt, rally.state.players);
       if (controller) controller.afterStep(ev, rally, rally.state.players);
@@ -79,7 +86,7 @@ export function createGame({ stage, ui, level = 'Dễ', winPoints = MATCH.winPoi
   const api = {
     beforeStep: null,
     rally, bot, input, hud, slowmo, update, log, cues, controller, skills, vfx,
-    dispose() { if (skills) skills.dispose(); vfx.dispose(); },
+    dispose() { if (skills) skills.dispose(); vfx.dispose(); if (net) { hud.dispose(); input.dispose(); } },
     state: () => {
       const s = rally.state, me = s.players[0];
       return {
