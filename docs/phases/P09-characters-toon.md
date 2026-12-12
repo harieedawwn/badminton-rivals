@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-12 05:19 UTC
 Needs: —
 Touches: src/render/characters/**, src/render/matcap.js, src/render/toon.js, src/render/props.js
 Model: Opus 5.5 · high — highest-taste piece; owner explicitly spends budget here
