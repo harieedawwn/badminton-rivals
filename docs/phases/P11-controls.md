@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 06:00Z 2026-12-12
 Needs: —
 Touches: src/input/**, src/ui/hud/**, src/game/shots.js (aim sign only), src/ui/screens/settings.js (HUD editor entry), src/meta/**
 Model: Sonnet 5.5 · medium — exact spec; feel already defined
