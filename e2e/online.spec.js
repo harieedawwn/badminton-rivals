@@ -73,6 +73,9 @@ test('Đấu Online screen at 360 px: modes, rooms, locked Ghép trận, no over
   expect(over).toBe(0);
   const docW = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(docW).toBeLessThanOrEqual(360);
+  // RELAY_URL is empty → `Khác mạng` disabled with the explanation (upgrade2 §6)
+  await expect(page.getByRole('button', { name: 'Khác mạng' })).toBeDisabled();
+  await expect(page.getByText('Chưa cài máy chủ trung chuyển').first()).toBeVisible();
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: `${SHOTS}/online-lobby.png` });
   expect(errors).toEqual([]);

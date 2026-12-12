@@ -18,3 +18,20 @@ describe('characters', () => {
     });
   }
 });
+
+describe('character budget (upgrade2 §1)', () => {
+  for (let i = 0; i < 6; i++) {
+    it(`look ${i + 1}: ≤ 4 draw calls, ≤ 6k triangles (racket prop excluded)`, () => {
+      const c = createCharacter(i);
+      let tris = 0, calls = 0;
+      c.root.traverse((o) => {
+        if (!o.isMesh) return;
+        const g = o.geometry, mats = Array.isArray(o.material) ? o.material.length : 1;
+        if (o.name !== 'racket') tris += (g.index ? g.index.count : g.attributes.position.count) / 3;   // racket = shared prop
+        calls += mats;
+      });
+      expect(tris).toBeLessThanOrEqual(6000);
+      expect(calls).toBeLessThanOrEqual(4);
+    });
+  }
+});

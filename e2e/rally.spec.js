@@ -51,11 +51,12 @@ test('scripted rally vs Dễ bot reaches 11 points without errors', async ({ bro
   expect(errors).toEqual([]);
 });
 
-test('frame time at 6× CPU throttle, 390×844, during a rally', async ({ browser }) => {
+for (const tier of ['L', 'M', 'H'])
+test(`frame time at 6× CPU throttle, 390×844, during a rally, tier ${tier}`, async ({ browser }) => {
   test.setTimeout(120000);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  await page.goto('/?tier=M&bot=Kh%C3%B3&seed=3');
+  await page.goto(`/?tier=${tier}&bot=Kh%C3%B3&seed=3`);
   await page.waitForFunction(() => window.__rivals && window.__rivals.game, null, { timeout: 30000 });
   await page.evaluate(AUTOPILOT);
   const cdp = await ctx.newCDPSession(page);
@@ -77,7 +78,7 @@ test('frame time at 6× CPU throttle, 390×844, during a rally', async ({ browse
       done({ rafMed: med(raf), workMed: med(work), workMax: Math.max(...work), n: work.length, calls: window.__rivals.calls(), tris: window.__rivals.tris() });
     }
   }));
-  console.log('PERF6x', JSON.stringify(res));
+  console.log('PERF6x', tier, JSON.stringify(res));
   expect(res.calls).toBeLessThanOrEqual(40);
-  expect(res.workMed).toBeLessThanOrEqual(16.7);
+  expect(res.workMed).toBeLessThanOrEqual(tier === 'L' ? 33 : 16.7);   // L = 30 fps tier (perf.md)
 });
