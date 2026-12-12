@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 05:54Z 2026-12-12
 Needs: —
 Touches: src/render/arena.js, src/render/arena/**
 Model: Sonnet 5.5 · medium — precise list, baked static world
