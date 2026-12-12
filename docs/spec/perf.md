@@ -4,7 +4,7 @@ Reference low-end device: ~2020 budget Android (Mali-G52 / Adreno 610 class, 3 G
 
 ## The big wins (why it looks rich but runs light)
 1. **Fixed camera ⇒ baked world.** The arena never moves relative to the camera, so all its lighting (sun patches, AO under stands, soft gradients) is baked into vertex colours / one 1024² lightmap at build time and drawn with `MeshBasicMaterial`: no lights, no shadows, 1–3 draw calls total for the static world (merge with `BufferGeometryUtils.mergeGeometries`, group by material).
-2. **Matcap shading for characters.** One soft studio matcap (generated into a 256² canvas at boot) + per-part colour via vertex colours ⇒ the Switch-Sports look with zero light calculations. Each character = ≤ 8 merged meshes (head+hair+face shell, torso, 2 arms, 2 legs, racket, accessory) ⇒ ≤ 16 draw calls for both players.
+2. **(Superseded by upgrade2 §1: Toon material + 1 hemisphere + 1 directional light on a layer only characters/props use; skinned, ≤ 4 draw calls per character.)** Old: Matcap shading for characters. One soft studio matcap (generated into a 256² canvas at boot) + per-part colour via vertex colours ⇒ the Switch-Sports look with zero light calculations. Each character = ≤ 8 merged meshes (head+hair+face shell, torso, 2 arms, 2 legs, racket, accessory) ⇒ ≤ 16 draw calls for both players.
 3. **No skinning.** Rigid joint hierarchy with procedural animation (pose curves in code); no skeleton upload, no morph targets.
 4. **No post-processing.** No bloom/SSAO/FXAA. Glow = additive sprites; "fire" = additive particle quads; glass = one box with a cheap fresnel ShaderMaterial.
 5. **Blob shadows** (one shared radial texture, instanced quads) instead of shadow maps.

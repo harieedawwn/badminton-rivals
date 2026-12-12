@@ -4,7 +4,7 @@
 - Smooth stylised 3D like Nintendo Switch Sports: soft studio shading, saturated but gentle colours, no outlines, no comic ink, no Pixar-realistic faces.
 - Targets: `reference/gameplay_master_mockup_3d.jpg` (composition), `reference/arena_indoor_3d_empty.jpg` (arena), `reference/char_0*.jpg` (6 looks), `reference/ref_racket_and_shuttlecock_3d.jpg`, `reference/vfx_frozen_2d_glass_pane.jpg`.
 - Arena palette (sampled from the arena render): court mat #2f9e78 with lighter outer border #3fb08a, lines #f4f7f2, wood floor #e9c497 → sun patches #f6dcb4, stands seats #7fcfc6 / #5ab3c2, structure cream #eef0ea, accent blue #4a86c9, ceiling white #f4f6f8 with skylight panels #dff1ff, banners teal/orange/purple.
-- Shading: MeshMatcapMaterial with ONE procedurally generated soft studio matcap (light top-left, warm bounce bottom) tinted per part colour. This gives the reference look with zero lights (see perf.md).
+- Shading (upgrade 2): characters use bright soft Toon shading (3-step ramp + light rim), no outlines/halftone/comic effects. The arena stays baked/unlit. See spec/upgrade2.md §1.
 - Blob shadows (soft radial), never shadow maps.
 
 ## Characters (identical stats; looks only; no preset names)
@@ -19,7 +19,7 @@ Proportions from `reference/blueprint_01_character_ruler.jpg`, height H = 1.15 m
 | knee | 0.276 |
 | ankle / sock top | 0.10 |
 
-Built from smooth primitives (capsules, spheres, lathe), ≥24 radial segments on head, rigid hierarchical joints (no skinning). Skin #f6d2b8 (look 5: #9a6545).
+Built per spec/upgrade2.md §1: skinned body, real garment geometry (two-leg shorts, pleated skirts, collars, sleeves), layered hair locks. Skin #f6d2b8 (look 5: #9a6545).
 | # | Hair | Top | Bottom | Shoes | Extras |
 |---|---|---|---|---|---|
 | 1 | spiky black-navy #1f2633 | raglan: white body, navy sleeves #1f2b4a, orange diagonal band #f27a2a | navy shorts #24304f | white/gum | orange headband, orange wristbands |
@@ -37,7 +37,7 @@ Racket: teal frame #2bb3c9 with orange accents, white grip; shuttle: white feath
 Matched to the mockup (see notes.md): horizontal FOV 44° fixed for every aspect, camera (0, 9.35, 14.35), pitch 32° down. Near baseline ≈ 74% down the screen, controls below it.
 
 ## UI
-- Bottom safe zone: left floating joystick (left half), right short stick (right), `Nhảy` and skill button stacked between, all ≥ 56 px targets, translucent white with soft shadow.
+- Controls (upgrade 2): move stick bottom-left, elastic slingshot swing stick bottom-right at the same height, `Nhảy` + skill stacked above the right stick toward the edge; player can rearrange everything (`Tùy chỉnh nút`). Mirrored aim: drag right = shot goes left.
 - Lock icon: one SVG component (`src/ui/icons.js#lock`) shared by locked skills, looks and `Ghép trận`.
 - Settings = plain gear icon.
 - Font: Be Vietnam Pro (600/700 titles, 400 body), via fontsource npm.
