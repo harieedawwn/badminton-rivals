@@ -13,3 +13,4 @@ export const NET = {
   connectTimeout: 9000, retryEvery: 1500,
   ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }],
 };
+export const netModes = (relayUrl = RELAY_URL) => ({ p2p: true, relay: !!relayUrl });

@@ -2,6 +2,7 @@
 import { S, T } from '../../strings.js';
 import { back, coin } from '../icons.js';
 
+
 const CSS = `
 .scr{position:absolute;inset:0;pointer-events:auto;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#1f2b4a;display:flex;flex-direction:column;
   background:linear-gradient(180deg,rgba(223,233,242,.94),rgba(238,240,234,.97));padding:inherit;box-sizing:border-box;overflow:hidden}
@@ -10,11 +11,25 @@ const CSS = `
 .scr .bar h2{margin:0;font-size:20px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scr .body{flex:1;min-height:0;overflow-y:auto;padding:4px 14px 18px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
 .scr button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-.scr .ibtn{width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 3px 10px rgba(20,40,60,.16);display:grid;place-items:center;flex:none}
-.scr .ibtn .ic{width:22px;height:22px}
+.scr .ibtn{width:44px;height:44px;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,60,.1),0 4px 12px rgba(20,40,60,.14);display:grid;place-items:center;flex:none}
+.scr .ibtn .ic{width:24px;height:24px}
+.scr .tile{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 16px;border-radius:24px;background:#fff;text-align:left;font-weight:700;font-size:18px;
+  box-shadow:0 1px 2px rgba(20,40,60,.08),0 6px 16px rgba(20,40,60,.10),0 14px 28px rgba(20,40,60,.06);transition:transform .08s}
+.scr .tile:active{transform:scale(.97)}
+.scr .tile .pic{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#e6f6f9;flex:none}
+.scr .tile .pic .ic{width:30px;height:30px}
+.scr .tile.hero{background:linear-gradient(180deg,#34c3d8,#2bb3c9);color:#fff;box-shadow:0 5px 0 #1f8ea1,0 12px 22px rgba(31,142,161,.35)}
+.scr .tile.hero .pic{background:rgba(255,255,255,.28)}
+.scr .tile .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scr .tiles2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.scr .tiles2 .tile{flex-direction:column;justify-content:center;gap:6px;min-height:92px;padding:10px 4px;font-size:14px;text-align:center}
+.scr .sect{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}.scr .sect .ic{width:22px;height:22px}
+.scr .seg.big button{min-height:56px;font-size:15px;border-radius:16px}
+.scr .seg button[disabled]{opacity:.45;pointer-events:none}
+.scr .note{font-size:13px;opacity:.7;margin-top:6px;overflow-wrap:anywhere}
 .scr .xu{display:flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums;background:#fff;border-radius:14px;padding:0 12px;height:44px;box-shadow:0 3px 10px rgba(20,40,60,.16);max-width:46%}
 .scr .xu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.scr .card{background:#fff;border-radius:18px;box-shadow:0 4px 14px rgba(20,40,60,.12);padding:12px 14px;display:flex;align-items:center;gap:12px;min-width:0}
+.scr .card{background:#fff;border-radius:22px;box-shadow:0 1px 2px rgba(20,40,60,.08),0 6px 16px rgba(20,40,60,.10),0 14px 28px rgba(20,40,60,.06);padding:14px 16px;display:flex;align-items:center;gap:12px;min-width:0}
 .scr .card .grow{flex:1;min-width:0}
 .scr .card .t{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis}
 .scr .card .s{font-size:13px;opacity:.7;margin-top:2px}
@@ -60,3 +75,29 @@ export function shell(title, { onBack, getXu } = {}) {
   if (xu) upd();
   return { el, body, updateXu: upd };
 }
+
+// Segmented picker: opts = [{k,label,disabled}], returns the element; set(k) is called on tap.
+export function segment(opts, get, set, big = true) {
+  const w = h('div', `seg${big ? ' big' : ''}`);
+  const paint = () => { for (const b of w.children) b.classList.toggle('on', b.dataset.k === get()); };
+  for (const o of opts) {
+    const b = h('button', '', esc(o.label)); b.dataset.k = o.k; b.disabled = !!o.disabled;
+    b.onclick = () => { set(o.k); paint(); }; w.appendChild(b);
+  }
+  paint(); return w;
+}
+// Network-mode card shared by the online screen and settings. `relayOn` false → `Khác mạng` disabled with the reason.
+import { netModes } from '../../net/config.js';
+export function netCard(progress, onChange) {
+  const m = netModes();
+  const card = h('div', 'card'); card.style.cssText = 'flex-direction:column;align-items:stretch';
+  card.appendChild(h('div', 'sect', `${networkIcon()}<span>${esc(S.settings.network)}</span>`));
+  const cur = () => (progress.raw.settings.net === 'relay' && m.relay ? 'relay' : 'p2p');
+  const note = h('div', 'note');
+  const paintNote = () => { note.textContent = m.relay ? S.settings.netHint[cur()] : `${S.settings.net.relay}: ${S.settings.noRelay}`; };
+  const seg = segment([{ k: 'p2p', label: S.settings.net.p2p }, { k: 'relay', label: S.settings.net.relay, disabled: !m.relay }], cur,
+    (k) => { progress.setSetting('net', k); paintNote(); onChange && onChange(k); });
+  card.append(seg, note); paintNote();
+  return card;
+}
+import { network as networkIcon } from '../icons.js';

@@ -21,6 +21,7 @@ export class Room {
     if (this[role] && this[role].readyState === 1 && role === 'guest') { server.close(4009, 'full'); return new Response(null, { status: 101, webSocket: client }); }
     if (this[role]) try { this[role].close(1000, 'replaced'); } catch { /* gone */ }
     this[role] = server;
+    server.send('{"k":"_ready"}');
     const o = other();
     if (o) { o.send('{"k":"_peer","on":true}'); server.send('{"k":"_peer","on":true}'); }
     server.addEventListener('message', (e) => { const t = other(); if (t) try { t.send(e.data); } catch { /* peer gone */ } });

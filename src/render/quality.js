@@ -34,6 +34,7 @@ export function createQuality({ tier, onChange } = {}) {
     batterySaver: false,
     pendingAA: null,       // antialias change must wait for between-rallies (renderer re-create)
     fpsCap: 60,
+    locked: false,         // player picked a tier: governor may lower render scale only, never the tier
   };
   let samples = [], acc = 0, slow = 0, fast = 0;
 
@@ -52,6 +53,7 @@ export function createQuality({ tier, onChange } = {}) {
     if (TIERS[t].aa !== wasAA) q.pendingAA = TIERS[t].aa;
     emit();
   }
+  q.choose = (t) => { if (!TIERS[t]) return; q.locked = true; q.scaleMul = 1; q.fpsCap = 60; if (t === q.tier) { emit(); return; } setTier(t); };
   q.setBatterySaver = (on) => { q.batterySaver = !!on; q.pendingAA = cfg().aa; emit(); };
   q.applyPending = () => { const v = q.pendingAA; q.pendingAA = null; return v; };
 
@@ -70,8 +72,8 @@ export function createQuality({ tier, onChange } = {}) {
     if (slow >= DOWN_AFTER) {
       slow = 0;
       if (q.scaleMul > 0.8) q.scaleMul = 0.75;               // render scale first
-      else if (q.tier !== 'L') { setTier(ORDER[ORDER.indexOf(q.tier) - 1]); return true; }
-      else if (q.fpsCap !== 30) q.fpsCap = 30;               // last resort on L
+      else if (!q.locked && q.tier !== 'L') { setTier(ORDER[ORDER.indexOf(q.tier) - 1]); return true; }
+      else if (q.fpsCap !== 30) q.fpsCap = 30;               // last resort on L (or locked tier)
       else return false;
       emit(); return true;
     }
@@ -79,7 +81,7 @@ export function createQuality({ tier, onChange } = {}) {
       fast = 0;
       if (q.fpsCap === 30) q.fpsCap = 60;
       else if (q.scaleMul < 1) q.scaleMul = 1;
-      else if (q.tier !== 'H') { setTier(ORDER[ORDER.indexOf(q.tier) + 1]); return true; }
+      else if (!q.locked && q.tier !== 'H') { setTier(ORDER[ORDER.indexOf(q.tier) + 1]); return true; }
       else return false;
       emit(); return true;
     }

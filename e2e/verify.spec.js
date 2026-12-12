@@ -88,12 +88,12 @@ test('save/load across reload; corrupt save falls back to defaults; Dev Mode on/
   await page.waitForSelector('.scr input[type=text]');
   await page.fill('.scr input[type=text]', 'Nguyễn Ánh');
   await page.click('.scr .btn');
-  await page.waitForSelector('.scr .btn:has-text("Đấu Bot")');
+  await page.waitForSelector('.scr .tile:has-text("Đấu Bot")');
   await page.evaluate(() => window.__rivals.progress.award({ won: true, pointsWon: 5, level: 'Trung bình' }));
   const xu = await page.evaluate(() => window.__rivals.progress.raw.xu);
   expect(xu).toBeGreaterThan(0);
   await page.reload();
-  await page.waitForSelector('.scr .btn:has-text("Đấu Bot")');                // name sheet skipped
+  await page.waitForSelector('.scr .tile:has-text("Đấu Bot")');                // name sheet skipped
   expect(await page.evaluate(() => window.__rivals.progress.raw.xu)).toBe(xu);
   expect(await page.evaluate(() => window.__rivals.progress.raw.name)).toBe('Nguyễn Ánh');
   // Dev Mode on → everything open, save untouched; off → locks return
@@ -101,11 +101,11 @@ test('save/load across reload; corrupt save falls back to defaults; Dev Mode on/
   const row = page.locator('.scr .card:has-text("Dev Mode")');
   if (await row.count()) {
     await row.locator('button').click();
-    await page.click('.scr .ibtn'); await page.click('.scr .btn:has-text("Skills")');
+    await page.click('.scr .ibtn'); await page.click('.scr .tile:has-text("Skills")');
     expect(await page.locator('.scr .lockbox').count()).toBe(0);
     await page.click('.scr .ibtn'); await page.click('.scr .ibtn');
     await row.locator('button').click();
-    await page.click('.scr .ibtn'); await page.click('.scr .btn:has-text("Skills")');
+    await page.click('.scr .ibtn'); await page.click('.scr .tile:has-text("Skills")');
     expect(await page.locator('.scr .lockbox').count()).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.__rivals.progress.raw.xu)).toBe(xu);
   }

@@ -2,7 +2,7 @@
 // `Ghép trận` dimmed + shared lock. Room logic lives in src/net/lobby.js (actions.lobby).
 import { S } from '../../strings.js';
 import { lock } from '../icons.js';
-import { shell, h, esc } from './kit.js';
+import { shell, h, esc, netCard } from './kit.js';
 
 const CSS = `.scr .code{font-size:44px;font-weight:700;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums;padding:6px 0}
 .scr .codein{font:inherit;font-size:26px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-align:center;width:100%;min-width:0;
@@ -27,6 +27,7 @@ export function online({ progress, go, actions }) {
   ns.onclick = () => { opt.noSkill = true; paint(); };
   paint(); modes.append(normal, ns); body.appendChild(modes);
 
+  body.appendChild(netCard(progress));
   const create = full(h('button', 'btn', esc(S.online.createRoom)));
   const codeCard = h('div', 'card'); codeCard.style.cssText = 'flex-direction:column;align-items:stretch;display:none';
   const codeEl = h('div', 'code'), copy = full(h('button', 'btn mini alt', esc(S.online.copy)));

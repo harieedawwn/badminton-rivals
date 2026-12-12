@@ -3,7 +3,7 @@ import { makeCode } from './protocol.js';
 import { hostRoom, joinRoom, bridge, withLag } from './transport.js';
 import { createOnlineSession } from './session.js';
 
-export function createLobby({ getMe, onStart, onEnd, lag = 0, autoBot = null }) {
+export function createLobby({ getMode = () => 'p2p', getMe, onStart, onEnd, lag = 0, autoBot = null }) {
   let cur = null;
   const status = { fn: () => {} };
   function cancel() { if (cur) { const c = cur; cur = null; if (c.session) c.session.finish('quit'); else c.transport.close(); } }
@@ -23,7 +23,7 @@ export function createLobby({ getMe, onStart, onEnd, lag = 0, autoBot = null }) 
     async host(opts) {
       cancel();
       for (let i = 0; i < 4; i++) {
-        const code = makeCode(), t = hostRoom(code);
+        const code = makeCode(), t = hostRoom(code, getMode());
         cur = { transport: t };
         try { await t.ready; } catch (e) { t.close(); if (e.code === 'taken') continue; status.fn('net'); return null; }
         if (!cur || cur.transport !== t) { t.close(); return null; }      // cancelled meanwhile
@@ -39,7 +39,7 @@ export function createLobby({ getMe, onStart, onEnd, lag = 0, autoBot = null }) 
       const pending = { transport: { close() {} } };
       cur = pending;
       let t;
-      try { t = await joinRoom(code); } catch (e) { if (cur === pending) cur = null; status.fn(e.code === 'notFound' ? 'notFound' : e.code === 'full' ? 'full' : 'net'); return false; }
+      try { t = await joinRoom(code, getMode()); } catch (e) { if (cur === pending) cur = null; status.fn(e.code === 'notFound' ? 'notFound' : e.code === 'full' ? 'full' : 'net'); return false; }
       if (cur !== pending) { t.close(); return false; }
       begin(t, false, {});
       return true;

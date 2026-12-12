@@ -66,13 +66,13 @@ export function joinPeer(code) {
 }
 
 // ---- relay (Cloudflare Worker + Durable Object room) ----
-export function relay(code, role) {
+export function relay(code, role, { onOpen = false } = {}) {
   const t = base();
   let ws = null, timer = 0;
   t.ready = new Promise((res, rej) => {
     const open = () => {
       ws = new WebSocket(`${RELAY_URL}?room=${code}&role=${role}`);
-      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.k === '_peer') { if (m.on) res(t); else if (t.onDrop) t.onDrop(); return; } t.recv(m); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.k === '_ready') { if (onOpen) res(t); return; } if (m.k === '_peer') { if (m.on) res(t); else if (t.onDrop) t.onDrop(); return; } t.recv(m); };
       ws.onclose = (e) => {
         if (t.closed) return;
         if (e.code === 4004) rej(err('notFound')); else if (e.code === 4009) rej(err('full'));
@@ -80,6 +80,7 @@ export function relay(code, role) {
       };
     };
     open();
+    if (onOpen) setTimeout(() => rej(err('timeout')), NET.connectTimeout);
   });
   t.send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   t.close = () => { t.closed = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* gone */ } };
@@ -103,22 +104,14 @@ export function withLag(t, ms) {
   return t;
 }
 
-// Host: listen on PeerJS (+ relay when configured); the first channel a guest speaks on wins.
-export function hostRoom(code) {
-  const p = hostPeer(code);
-  if (!RELAY_URL) return p;
-  const rl = relay(code, 'host'), t = base();
-  let cur = null;
-  for (const s of [p, rl]) s.onMessage = (m) => { if (!cur) cur = s; if (s === cur) t.recv(m); };
-  for (const s of [p, rl]) s.onDrop = () => { if (s === cur && t.onDrop) t.onDrop(); };
-  rl.ready.catch(() => {});
-  t.ready = p.ready.then(() => t);
-  t.send = (m, rel) => (cur || p).send(m, rel);
-  t.close = () => { t.closed = true; p.close(); rl.close(); };
-  return t;
+// mode 'p2p' = PeerJS only (default); 'relay' = worker relay only (needs RELAY_URL). The host's choice decides the
+// channel; a guest on p2p still falls back to the relay when ICE fails and the relay exists.
+export function hostRoom(code, mode = 'p2p') {
+  if (mode === 'relay' && RELAY_URL) return relay(code, 'host', { onOpen: true });
+  return hostPeer(code);
 }
-// Guest: PeerJS first; on a timeout/ICE failure fall back to the relay when configured.
-export async function joinRoom(code) {
+export async function joinRoom(code, mode = 'p2p') {
+  if (mode === 'relay' && RELAY_URL) return relay(code, 'guest').ready;
   const p = joinPeer(code);
   try { return await p.ready; } catch (e) {
     p.close();

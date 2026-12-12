@@ -17,6 +17,9 @@
   #stage { position: absolute; inset: 0; }
   #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   #ui { position: absolute; inset: 0; pointer-events: none; padding: inherit; }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 9; align-items: center; justify-content: center; background: rgba(16,22,29,.92); color: #fff;
+    font: 700 22px 'Be Vietnam Pro', system-ui, sans-serif; text-align: center; padding: 24px; }
+  @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) { #rotate { display: flex; } }
 </style>
 </head>
 <body>

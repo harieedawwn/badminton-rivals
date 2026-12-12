@@ -27,15 +27,15 @@ for (const [w, h] of [[360, 740], [430, 932]]) {
       expect(r.small, tag).toEqual([]); expect(r.hscroll, tag).toBe(false); expect(r.page, tag).toBe(false);
       await page.screenshot({ path: `${SHOTS}/meta-${tag}-${w}.png` });
     };
-    await page.waitForSelector('.scr .btn');
+    await page.waitForSelector('.scr .tile');
     await check('menu');
     for (const [label, tag] of [['Nâng cấp', 'upgrade'], ['Skills', 'skills'], ['Tủ đồ', 'locker']]) {
-      await page.click(`.scr .btn:has-text("${label}")`);
+      await page.click(`.scr .tile:has-text("${label}")`);
       await page.waitForTimeout(tag === 'locker' ? 600 : 100);
       await check(tag);
       await page.click('.scr .ibtn');
     }
-    await page.click('.scr .btn:has-text("Đấu Bot")'); await check('bot');
+    await page.click('.scr .tile:has-text("Đấu Bot")'); await check('bot');
     await page.click('.scr .ibtn'); await page.click('.scr .ibtn');
     await check('settings');
     expect(errors).toEqual([]);
@@ -51,7 +51,7 @@ test('Dev Mode (if the plugin exists) unlocks everything without touching the sa
   const row = page.locator('.scr .card:has-text("Dev Mode")');
   if (await row.count() === 0) return;                  // plugin deleted: core still works
   await row.locator('button').click();
-  await page.click('.scr .ibtn'); await page.click('.scr .btn:has-text("Skills")');
+  await page.click('.scr .ibtn'); await page.click('.scr .tile:has-text("Skills")');
   expect(await page.locator('.scr .lockbox').count()).toBe(0);
   expect(await page.evaluate(() => window.__rivals.progress.raw.xu)).toBe(0);
 });

@@ -21,7 +21,11 @@ document.title = S.title;
 const container = document.getElementById('stage');
 const params = new URLSearchParams(location.search);
 
-const quality = createQuality({ tier: params.get('tier') || undefined });
+const progress = createProgress();
+const savedGfx = progress.raw.settings.gfx;
+const quality = createQuality({ tier: params.get('tier') || (TIERS[savedGfx] ? savedGfx : undefined) });
+if (TIERS[savedGfx] && !params.get('tier')) quality.locked = true;
+if (progress.raw.settings.saver) quality.batterySaver = true;
 const dpr = window.devicePixelRatio || 1;
 const stage = createStage(container, { antialias: TIERS[quality.tier].aa, pixelRatio: quality.pixelRatio(dpr) });
 if (params.get('viewer')) import('./render/characters/viewer.js').then((m) => m.startViewer(stage, updaters, params));
@@ -33,8 +37,12 @@ let acc = 0, last = performance.now(), lastRender = 0, hidden = document.hidden;
 
 function applyQuality() {
   stage.setPixelRatio(quality.pixelRatio(dpr));
+  console.log(`[gfx] tier=${quality.tier} dpr=${quality.pixelRatio(dpr).toFixed(2)} locked=${quality.locked}`);
 }
 const origFrame = quality.frame;
+const onChosen = () => { betweenRallies(); applyQuality(); };
+quality.choose0 = quality.choose;
+quality.choose = (t) => { quality.choose0(t); onChosen(); };
 quality.frame = (ms) => { const ch = origFrame(ms); if (ch) applyQuality(); return ch; };
 
 // Between rallies later phases call this; for now apply pending AA changes immediately.
@@ -63,7 +71,6 @@ requestAnimationFrame(frame);
 // ?fast=N is a test-only speed-up.
 const viewer = params.has('viewer');                        // P02 character viewer (?viewer=1)
 if (viewer) startViewer(stage, updaters, params);
-const progress = createProgress();
 setAnimStyle(progress.raw.settings.animStyle);
 const sfx = createSfx({ base: `${import.meta.env.BASE_URL}sfx/` });
 bindSfxLifecycle(sfx);
@@ -100,6 +107,7 @@ function say(text) {
   banner.textContent = text || ''; if (text) uiRoot.appendChild(banner); else banner.remove();
 }
 const lobby = createLobby({
+  getMode: () => (progress.raw.settings.net === 'relay' ? 'relay' : 'p2p'),
   getMe: () => { const e = progress.getEffective(); return { name: progress.raw.name || S.hud.you, skill: e.skill }; },
   lag: Number(params.get('lag')) || 0,
   autoBot: params.get('netbot') ? createBot(0, params.get('netbot'), createRng(Number(params.get('seed')) || 9)) : null,
@@ -141,7 +149,7 @@ function launchOnline(cfg, session) {
   };
   if (window.__rivals) Object.assign(window.__rivals, { game, input: game.input, controller: null, panel: null, net: session });
 }
-const screens = createScreens({ ui: uiRoot, progress, actions: { bot: startMatch, practice: startPractice, online: () => screens.go('online'), lobby } });
+const screens = createScreens({ ui: uiRoot, progress, actions: { bot: startMatch, practice: startPractice, online: () => screens.go('online'), lobby, quality } });
 const direct = ['bot', 'points', 'seed', 'fast', 'mode'].some((k) => params.has(k));
 if (!viewer) {
   if (params.get('net') === 'bridge') {
@@ -160,3 +168,18 @@ updaters.push((dt) => {
 });
 
 window.__rivals = { game, sfx, lobby, controller, panel, input: game?.input, progress, screens, stage, quality, updaters, betweenRallies, calls: () => stage.renderer.info.render.calls, tris: () => stage.renderer.info.render.triangles };
+
+// Mobile: fullscreen + portrait lock on the first tap that starts a mode (Android/Chrome); re-request after background.
+// iPhone has no fullscreen API → keep the layout, landscape shows "Xoay dọc để chơi".
+const wantFs = () => progress.raw.settings.fullscreen !== false && /Android/i.test(navigator.userAgent) && !params.has('nofs');
+let fsArmed = false;
+async function goFullscreen() {
+  if (!wantFs()) return;
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* denied */ }
+  try { await screen.orientation.lock('portrait'); } catch { /* unsupported */ }
+}
+uiRoot.addEventListener('pointerup', (e) => { if (e.target.closest('.tile,.btn')) { fsArmed = true; goFullscreen(); } }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && fsArmed) goFullscreen(); });
+const rot = document.createElement('div');
+rot.id = 'rotate'; rot.textContent = S.rotate;
+document.body.appendChild(rot);
