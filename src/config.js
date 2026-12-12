@@ -28,13 +28,15 @@ export const CAMERA = {
 export const CHAR = {
   height: 1.15,
   headR: 0.2,
-  reach: 0.62,           // hit sphere radius around racket sweet point
+  reach: 0.70,           // hit capsule radius around racket sweet point (upgrade2 §2)
+  hitHalfH: 0.25,        // capsule half-height (vertical forgiveness)
+  hitAirExtra: 0.15,     // extra half-height while airborne
   baseContactH: 1.05,    // racket centre height when standing, forehand
 };
 
 export const MOVE = {
-  walk: 1.7,             // warm-up speed
-  run: 4.3,
+  walk: 1.955,           // warm-up speed (1.7 × 1.15)
+  run: 4.945,            // 4.3 × 1.15
   warmup: 0.15,          // s, only when starting from (near) standstill
   movingThreshold: 1.0,  // m/s: above this, direction changes are instant
   accel: 28,             // m/s² after warm-up
@@ -53,7 +55,11 @@ export const JUMP = {
 export const STAMINA = { max: 100, regen: 16, lowFrac: 0.25, smashCost: 8 };
 
 export const SWING = {
-  active: 0.16,          // s the racket can connect after release
+  active: 0.20,          // s the racket can connect after release
+  buffer: 0.12,          // s a release during lock-out is remembered and fires when the lock ends
+  magnetMul: 1.3,        // shuttle within reach × this during the active window → assisted hit
+  magnetQ: 0.85,         // power factor of an assisted hit
+  magnetErr: 0.3,        // extra aim error (m) of an assisted hit
   whiffPenalty: 0.3,     // s locked after hitting air
   deadZone: 0.28,        // stick magnitude below this = Bỏ nhỏ / đỡ gọn
   stickRadiusPx: 46,     // short, sensitive right stick

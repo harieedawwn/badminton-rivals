@@ -4,6 +4,7 @@ import { createQuality, TIERS } from './render/quality.js';
 import { S, T } from './strings.js';
 import { createGame } from './game/index.js';
 import './meta/plugins.js';
+import { setAnimStyle } from './render/characters/animate.js';
 import { createProgress } from './meta/progress.js';
 import { createScreens } from './ui/screens/index.js';
 import { matchOptions, setMatchOptions } from './modes/matchOptions.js';
@@ -63,6 +64,7 @@ requestAnimationFrame(frame);
 const viewer = params.has('viewer');                        // P02 character viewer (?viewer=1)
 if (viewer) startViewer(stage, updaters, params);
 const progress = createProgress();
+setAnimStyle(progress.raw.settings.animStyle);
 const sfx = createSfx({ base: `${import.meta.env.BASE_URL}sfx/` });
 bindSfxLifecycle(sfx);
 let game = null, lastPhase = '', controller = null, panel = null;

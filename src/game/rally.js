@@ -1,6 +1,6 @@
 // Rally state machine: serve → flight → point → serve … → over. Pure (no three.js, no DOM), fixed step.
 // Events are pushed to `ev` as {type, ...}: hit, whiff, callout {key}, point {side}, land, serve, over, sfx {name}.
-import { MATCH, RALLY, CHAR, RING, STAMINA, CONTROL, COURT, COURT_HALF_LEN } from '../config.js';
+import { MATCH, RALLY, CHAR, SWING, RING, STAMINA, CONTROL, COURT, COURT_HALF_LEN } from '../config.js';
 import { sample, isIn, trajectory } from '../physics/shuttle.js';
 import { createPlayer, placePlayer, stepPlayer, hitCenter, connect, spendStamina, NO_INPUT } from './player.js';
 import { classifySwing, powerFactor, solveShot, speedOf } from './shots.js';
@@ -88,13 +88,16 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
     return award(side, why);
   }
 
+  // distance from point s to the vertical segment centred on c (half-height h)
+  const capsuleDist = (s, c, h) => Math.hypot(s[0] - c[0], s[2] - c[2], Math.max(0, Math.abs(s[1] - c[1]) - h));
   const onSideOf = (p) => (p.side === 0 ? st.shuttle[2] > -0.3 : st.shuttle[2] < 0.3);
-  function doHit(p, s, forced) {
+  function doHit(p, s, forced, magnet = false) {
     const contactH = st.shuttle[1];
     const kind = forced ? 'drive' : classifySwing(s.x, s.y, contactH);
-    const q = forced ? 1 : powerFactor(Math.hypot(p.x - st.traj.land[0], p.z - st.traj.land[1]));
+    let q = forced ? 1 : powerFactor(Math.hypot(p.x - st.traj.land[0], p.z - st.traj.land[1]));
+    if (magnet) q *= SWING.magnetQ;
     const contact = [st.shuttle[0], st.shuttle[1], st.shuttle[2]];
-    const res = solveShot({ kind, side: p.side, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, swingY: s.y, q, aimErr: forced ? 0 : (p.aimErr || 0) }, rng, hooks[p.side], st);
+    const res = solveShot({ kind, side: p.side, contact, power: Math.min(1, Math.hypot(s.x, s.y)), aimX: s.x, swingY: s.y, q, aimErr: forced ? 0 : (p.aimErr || 0) + (magnet ? SWING.magnetErr : 0) }, rng, hooks[p.side], st);
     connect(p); st.isServe = false;
     launch(res, p, kind, contactH);
   }
@@ -105,6 +108,7 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
   }
 
   // inputs: [near, far] input objects (see player.js). dt in game seconds.
+  let prevD = Infinity;
   function step(dt, inputs) {
     ev = [];
     st.phaseT += dt;
@@ -132,18 +136,22 @@ export function createRally({ winPoints = MATCH.winPoints, seed = 7, firstServer
       return ev;
     }
     if (st.phase !== 'flight') return ev;
-    st.t += dt;
+    st.t += dt; if (st.t <= dt) prevD = Infinity;
     sample(st.traj, st.t, st.shuttle);
     // hits: only the player who did not hit last, while their swing window is open
     const p = st.players[1 - st.lastHitter];
     if (p.side !== remote && p.swingT > 0 && !st.traj.hitNet && st.t < st.traj.tLand) {
       hitCenter(p, hc);
       const reach = CHAR.reach * (p.mods.reach || 1) * (p.skillMods.reach || 1);
-      const d = Math.hypot(st.shuttle[0] - hc[0], st.shuttle[1] - hc[1], st.shuttle[2] - hc[2]);
-      if (d <= reach && onSideOf(p)) {
+      const d = capsuleDist(st.shuttle, hc, CHAR.hitHalfH + (p.grounded ? 0 : CHAR.hitAirExtra));
+      // magnet zone: only fires once the shuttle starts receding or the window is about to close (a true hit wins first)
+      const inMagnet = d > reach && d <= reach * SWING.magnetMul;
+      const magnet = inMagnet && (d >= prevD || p.swingT <= dt * 1.5);
+      prevD = d;
+      if ((d <= reach || magnet) && onSideOf(p)) {
         // `Cầu lửa`: any normal hit on it knocks the racket away → point to the hitter
         if (st.shot.flags.unblockableByNormalHit) { knock(p); return ev; }
-        doHit(p, p.swing, false);
+        doHit(p, p.swing, false, magnet);
         return ev;
       }
     }

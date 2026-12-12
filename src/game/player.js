@@ -8,7 +8,7 @@ export function createPlayer(side) {
     side, x: 0, z: side === 0 ? RALLY.recvZ : -RALLY.recvZ, y: 0, vy: 0,
     jumpT: -1, grounded: true,
     mover: createMover(),
-    swingT: 0, swing: null, lockT: 0, aimX: 0, lastSwingKind: null, swingAnim: 0,
+    swingT: 0, swing: null, lockT: 0, buf: null, bufT: 0, aimX: 0, lastSwingKind: null, swingAnim: 0,
     frozen: false, knocked: false, mods: { reach: 1, runSpeed: 1 }, skillMods: { reach: 1, runSpeed: 1 }, _m: { runSpeed: 1 },
   };
 }
@@ -61,11 +61,15 @@ export function stepPlayer(p, inp, dt, ev, lockMove = false) {
   if (p.swingT > 0) {
     p.swingT -= dt;
     if (p.swingT <= 0) { p.swingT = 0; p.swing = null; p.lockT = SWING.whiffPenalty; ev && ev.push('whiff'); }
-  } else if (inp.swing && p.lockT <= 0) {
-    p.swing = { x: inp.swing.x, y: inp.swing.y };
+  } else if ((inp.swing || p.bufT > 0) && p.lockT <= 0) {
+    const s = inp.swing || p.buf; p.buf = null; p.bufT = 0;
+    p.swing = { x: s.x, y: s.y };
     p.swingT = SWING.active; p.swingAnim = 0.35; started = true;
     p.swingVec = p.swing; p.lastSwingKind = null;     // view picks the swing pose from these
   }
+  // a release while locked out (after a whiff) is remembered for SWING.buffer s
+  if (inp.swing && !started && p.lockT > 0) { p.buf = { x: inp.swing.x, y: inp.swing.y }; p.bufT = SWING.buffer; }
+  else if (p.bufT > 0) { p.bufT -= dt; if (p.bufT <= 0) p.buf = null; }
   return started;
 }
 

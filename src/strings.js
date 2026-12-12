@@ -49,6 +49,7 @@ export const T = {
   },
   looks: ['Ngoại hình 1', 'Ngoại hình 2', 'Ngoại hình 3', 'Ngoại hình 4', 'Ngoại hình 5', 'Ngoại hình 6'],
   settingsTitle: 'Cài đặt', volume: 'Âm lượng',
+  animStyle: { title: 'Kiểu động tác', natural: 'Tự nhiên', dynamic: 'Năng động', gentle: 'Nhẹ nhàng' },
   botSetup: { title: 'Đấu Bot', level: 'Độ khó', points: 'Điểm thắng', play: 'Vào trận' },
   menuHint: 'Chào',
 };
